@@ -8,7 +8,7 @@
 set( OD_MODULE_DEPS uiBase )
 set( CMAKE_FOLDER "OpendTect Pro" )
 set( OD_IS_PLUGIN yes )
-set( OD_USEQT Charts )
+set( OD_USEQT Widgets )
 set( OD_MODULE_SOURCES
 	uicallout.cc
 	uichartfillx.cc
@@ -21,9 +21,6 @@ set( OD_MODULE_SOURCES
 	chartutils.cc
 )
 
-if ( BUILD_JKQtPlotter )
-    include( "${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/ODJKQtPlotterUtils.cmake" )
-    OD_SETUP_JKQTPLOTTER()
-endif()
+OD_SETUP_JKQTPLOTTER()
 
 OD_INIT_MODULE()

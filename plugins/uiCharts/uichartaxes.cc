@@ -8,19 +8,12 @@ ________________________________________________________________________
 -*/
 
 #include "uichartaxes.h"
-#include "i_qchartaxes.h"
-#include "chartutils.h"
-#include "math2.h"
-
-#include <QLogValueAxis>
-#include <QValueAxis>
-
-mUseQtnamespace
 
 
-uiChartAxis::uiChartAxis( QAbstractAxis* axis )
+uiChartAxis::uiChartAxis( AxisType type )
     : rangeChanged(this)
-    , qabstractaxis_(axis)
+    , type_(type)
+    , range_(0.f,1.f)
 {
 }
 
@@ -32,136 +25,127 @@ uiChartAxis::~uiChartAxis()
 
 void uiChartAxis::setTitleText( const char* title )
 {
-    qabstractaxis_->setTitleText( title );
+    title_ = toUiString( title );
 }
 
 
 BufferString uiChartAxis::titleText() const
 {
-    return BufferString( qabstractaxis_->titleText() );
+    return BufferString( title_.getString() );
 }
 
 
 void uiChartAxis::setTitle( const uiString& uistr )
 {
-    QString qstr;
-    uistr.fillQString( qstr );
-    qabstractaxis_->setTitleText( qstr );
+    title_ = uistr;
 }
 
 
 uiString uiChartAxis::title() const
 {
-    QString qstr = qabstractaxis_->titleText();
-    uiString uistr;
-    uistr.setFrom( qstr );
-    return uistr;
+    return title_;
 }
 
 
-void uiChartAxis::setTitleColor( OD::Color odcol )
+void uiChartAxis::setTitleColor( OD::Color col )
 {
-    QColor qcol;
-    toQColor( qcol, odcol, true );
-    qabstractaxis_->setTitleBrush( QBrush(qcol) );
+    titlecolor_ = col;
 }
 
 
-void uiChartAxis::setLineStyle( const OD::LineStyle& ls, bool usetransp )
+void uiChartAxis::setLineStyle( const OD::LineStyle& ls, bool )
 {
-    QPen qpen;
-    toQPen( qpen, ls, usetransp, true );
-    qabstractaxis_->setLinePen( qpen );
+    linestyle_ = ls;
 }
 
 
-void uiChartAxis::setGridStyle( const OD::LineStyle& ls, bool usetransp )
+void uiChartAxis::setGridStyle( const OD::LineStyle& ls, bool )
 {
-    QPen qpen;
-    toQPen( qpen, ls, usetransp, true );
-    qabstractaxis_->setGridLinePen( qpen );
+    gridstyle_ = ls;
 }
 
 
-void uiChartAxis::setMinorGridStyle( const OD::LineStyle& ls, bool usetransp )
+void uiChartAxis::setMinorGridStyle( const OD::LineStyle& ls, bool )
 {
-    QPen qpen;
-    toQPen( qpen, ls, usetransp, true );
-    qabstractaxis_->setMinorGridLinePen( qpen );
+    minorgridstyle_ = ls;
 }
 
 
 OD::LineStyle uiChartAxis::lineStyle() const
 {
-    return fromQPen( qabstractaxis_ ? qabstractaxis_->linePen() : QPen() );
+    return linestyle_;
 }
 
 
 OD::LineStyle uiChartAxis::getGridStyle() const
 {
-    return fromQPen( qabstractaxis_ ? qabstractaxis_->gridLinePen() : QPen() );
+    return gridstyle_;
 }
 
 
 OD::LineStyle uiChartAxis::getMinorGridStyle() const
 {
-    return fromQPen( qabstractaxis_ ? qabstractaxis_->minorGridLinePen() :
-				      QPen() );
+    return minorgridstyle_;
 }
 
 
 bool uiChartAxis::lineVisible() const
 {
-    return qabstractaxis_->isLineVisible();
+    return linevisible_;
 }
 
 
 void uiChartAxis::setLineVisible( bool yn )
 {
-    qabstractaxis_->setLineVisible( yn );
+    linevisible_ = yn;
 }
 
 
 bool uiChartAxis::labelsVisible() const
 {
-    return qabstractaxis_->labelsVisible();
+    return labelsvisible_;
 }
 
 
 void uiChartAxis::setLabelsVisible( bool yn )
 {
-    qabstractaxis_->setLabelsVisible( yn );
+    labelsvisible_ = yn;
 }
 
 
 bool uiChartAxis::gridVisible() const
 {
-    return qabstractaxis_->isGridLineVisible();
+    return gridvisible_;
 }
 
 
 void uiChartAxis::setGridLineVisible( bool yn )
 {
-    qabstractaxis_->setGridLineVisible( yn );
+    gridvisible_ = yn;
 }
 
 
 bool uiChartAxis::minorGridVisible() const
 {
-    return qabstractaxis_->isMinorGridLineVisible();
+    return minorgridvisible_;
 }
 
 
 void uiChartAxis::setMinorGridLineVisible( bool yn )
 {
-    qabstractaxis_->setMinorGridLineVisible( yn );
+    minorgridvisible_ = yn;
 }
 
 
 OD::Orientation uiChartAxis::orientation() const
 {
-    return qabstractaxis_->orientation()==Qt::Vertical ? OD::Vertical
-						       : OD::Horizontal;
+    return orientation_;
+}
+
+
+void uiChartAxis::setOrientation( OD::Orientation orient )
+{
+    orientation_ = orient;
 }
 
 
@@ -170,19 +154,19 @@ void uiChartAxis::setRange( const Interval<float>& range )
     if ( range.isRev() )
     {
 	setReverse( true );
-        setRange( range.stop_, range.start_ );
+	setRange( range.stop_, range.start_ );
     }
     else
     {
 	setReverse( false );
-        setRange( range.start_, range.stop_ );
+	setRange( range.start_, range.stop_ );
     }
 }
 
 
 void uiChartAxis::setRange( float min, float max )
 {
-    qabstractaxis_->setRange( min, max );
+    range_.set( min, max );
     Interval<float> rg( range() );
     rg.sort();
     rangeChanged.trigger( rg );
@@ -191,194 +175,118 @@ void uiChartAxis::setRange( float min, float max )
 
 void uiChartAxis::setReverse( bool yn )
 {
-    qabstractaxis_->setReverse( yn );
+    reversed_ = yn;
 }
 
 
 Interval<float> uiChartAxis::range() const
 {
-    auto* qvalueaxis = qobject_cast<QValueAxis*>(qabstractaxis_);
-    auto* qlogvalueaxis = qobject_cast<QLogValueAxis*>(qabstractaxis_);
-    float fmin, fmax;
-    if ( qvalueaxis )
-    {
-	fmin = qvalueaxis->min();
-	fmax = qvalueaxis->max();
-    }
-    else if ( qlogvalueaxis )
-    {
-	fmin = qlogvalueaxis->min();
-	fmax = qlogvalueaxis->max();
-    }
-    else
-	return Interval<float>::udf();
-
     if ( reversed() )
-	return Interval<float>( fmax, fmin );
-    else
-	return Interval<float>( fmin, fmax );
+	return Interval<float>( range_.stop_, range_.start_ );
+
+    return range_;
 }
 
 
 bool uiChartAxis::reversed() const
 {
-    return qabstractaxis_->isReverse();
+    return reversed_;
 }
 
 
 void uiChartAxis::setMinorTickCount( int count )
 {
-    auto* qvalueaxis = qobject_cast<QValueAxis*>(qabstractaxis_);
-    auto* qlogvalueaxis = qobject_cast<QLogValueAxis*>(qabstractaxis_);
-    if ( qvalueaxis )
-	qvalueaxis->setMinorTickCount( count );
-
-    if ( qlogvalueaxis )
-	qlogvalueaxis->setMinorTickCount( count );
+    minortickcount_ = count;
 }
 
 
 int uiChartAxis::getMinorTickCount() const
 {
-    auto* qvalueaxis = qobject_cast<QValueAxis*>(qabstractaxis_);
-    auto* qlogvalueaxis = qobject_cast<QLogValueAxis*>(qabstractaxis_);
-    if ( qvalueaxis )
-	return qvalueaxis->minorTickCount();
-    if ( qlogvalueaxis )
-	return qlogvalueaxis->minorTickCount();
-
-    return mUdf(int);
+    return minortickcount_;
 }
 
 
 void uiChartAxis::setTickCount( int count )
 {
-    auto* qvalueaxis = qobject_cast<QValueAxis*>(qabstractaxis_);
-    if ( qvalueaxis )
-    {
-	qvalueaxis->setTickCount( count );
-	qvalueaxis->setTickType( QValueAxis::TicksFixed );
-    }
+    tickcount_ = count;
 }
 
 
 int uiChartAxis::getTickCount() const
 {
-    auto* qvalueaxis = qobject_cast<QValueAxis*>(qabstractaxis_);
-    auto* qlogvalueaxis = qobject_cast<QLogValueAxis*>(qabstractaxis_);
-    if ( qvalueaxis && qvalueaxis->tickType()==QValueAxis::TicksFixed )
-	return qvalueaxis->tickCount();
-    if ( qlogvalueaxis )
-	return qlogvalueaxis->tickCount();
-
-    return mUdf(int);
+    return tickcount_;
 }
 
 
 void uiChartAxis::setDynamicTicks( float step, float anchor )
 {
-    auto* qvalueaxis = qobject_cast<QValueAxis*>(qabstractaxis_);
-    if ( !qvalueaxis )
-	return;
-
-    // Qt Charts TicksDynamic walks value += interval with no cap. A zero or
-    // tiny interval (or a stale interval vs a much larger range) never returns.
-    const qreal span = qAbs( qvalueaxis->max() - qvalueaxis->min() );
-    if ( !Math::IsNormalNumber(step) || step <= 0.f ||
-	 !Math::IsNormalNumber(anchor) ||
-	 (span > 0. && qreal(step) < span / 100.) )
-    {
-	setTickCount( 5 );
-	return;
-    }
-
-    qvalueaxis->setTickAnchor( anchor );
-    qvalueaxis->setTickInterval( step );
-    qvalueaxis->setTickType( QValueAxis::TicksDynamic );
+    tickinterval_ = step;
+    tickanchor_ = anchor;
 }
 
 
 float uiChartAxis::getTickAnchor() const
 {
-    auto* qvalueaxis = qobject_cast<QValueAxis*>(qabstractaxis_);
-    if ( qvalueaxis )
-	return qvalueaxis->tickAnchor();
-
-    return mUdf(float);
+    return tickanchor_;
 }
 
 
 float uiChartAxis::getTickInterval() const
 {
-    auto* qvalueaxis = qobject_cast<QValueAxis*>(qabstractaxis_);
-    if ( qvalueaxis )
-	return qvalueaxis->tickInterval();
-
-    return mUdf(float);
+    return tickinterval_;
 }
 
 
 uiChartAxis::AxisType uiChartAxis::type() const
 {
-    return AxisType(qabstractaxis_->type());
-}
-
-
-QAbstractAxis* uiChartAxis::getQAxis()
-{
-    return qabstractaxis_;
+    return type_;
 }
 
 
 // uiValueAxis
 uiValueAxis::uiValueAxis()
-    : uiChartAxis(new QValueAxis)
+    : uiChartAxis(Value)
     , axislimits_(Interval<float>::udf())
 {
-    qvalueaxis_ = qobject_cast<QValueAxis*>(qabstractaxis_);
-    msghandler_ = new i_valueAxisMsgHandler( this, qvalueaxis_ );
 }
 
 
 uiValueAxis::~uiValueAxis()
 {
-    delete msghandler_;
 }
 
 
 void uiValueAxis::setLabelFormat( const char* format )
 {
-    qvalueaxis_->setLabelFormat( format );
+    labelformat_ = format;
 }
 
 
 BufferString uiValueAxis::labelFormat() const
 {
-    return BufferString( qvalueaxis_->labelFormat() );
+    return labelformat_;
 }
 
 
 void uiValueAxis::setTickType( TickType type )
 {
-    QValueAxis::TickType qtype = type==TicksDynamic ? QValueAxis::TicksDynamic
-						    : QValueAxis::TicksFixed;
-    qvalueaxis_->setTickType( qtype );
+    ticktype_ = type;
 }
 
 
 void uiValueAxis::setTickInterval( float intv )
 {
-    qvalueaxis_->setTickInterval( qreal(intv) );
-    qvalueaxis_->setTickType( QValueAxis::TicksDynamic );
+    tickinterval_ = intv;
+    ticktype_ = TicksDynamic;
 }
 
 
 void uiValueAxis::setAxisLimits( const Interval<float>& range, bool include )
 {
     if ( include )
-       axislimits_.include( range );
+	axislimits_.include( range );
     else
-       axislimits_ = range;
+	axislimits_ = range;
 
     setTickCount( 5 );
     setRange( axislimits_ );
@@ -407,7 +315,7 @@ void uiValueAxis::snapRange( float min, float max )
 
     if ( max>axislimits_.stop_ )
     {
-        max = axislimits_.stop_;
+	max = axislimits_.stop_;
 	min = max-width<axislimits_.start_ ? axislimits_.start_ : max-width;
     }
 
@@ -423,15 +331,13 @@ Interval<float> uiValueAxis::getAxisLimits() const
 
 void uiValueAxis::applyNiceNumbers()
 {
-    qvalueaxis_->applyNiceNumbers();
 }
 
 
 // uiLogValueAxis
 uiLogValueAxis::uiLogValueAxis()
-    : uiChartAxis(new QLogValueAxis)
+    : uiChartAxis(LogValue)
 {
-    qlogvalueaxis_ = qobject_cast<QLogValueAxis*>(qabstractaxis_);
 }
 
 
@@ -442,17 +348,17 @@ uiLogValueAxis::~uiLogValueAxis()
 
 void uiLogValueAxis::setBase( float baseval )
 {
-    qlogvalueaxis_->setBase( qreal(baseval) );
+    base_ = baseval;
 }
 
 
 void uiLogValueAxis::setLabelFormat( const char* format )
 {
-    qlogvalueaxis_->setLabelFormat( format );
+    labelformat_ = format;
 }
 
 
 BufferString uiLogValueAxis::labelFormat() const
 {
-    return BufferString( qlogvalueaxis_->labelFormat() );
+    return labelformat_;
 }

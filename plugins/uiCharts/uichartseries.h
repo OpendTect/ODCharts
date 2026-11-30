@@ -15,22 +15,11 @@ ________________________________________________________________________
 #include "draw.h"
 #include "enums.h"
 #include "geometry.h"
+#include "typeset.h"
 #include "uistring.h"
-
-#if QT_VERSION < x060000
-    using namespace QtCharts;
-#endif
 
 class uiCallout;
 class uiChartAxis;
-class i_xySeriesMsgHandler;
-
-namespace OD		{ class LineStyle; }
-class QAbstractSeries;
-class QAreaSeries;
-class QLineSeries;
-class QScatterSeries;
-class QXYSeries;
 
 
 mExpClass(uiCharts) uiChartSeries : public CallBacker
@@ -47,12 +36,12 @@ public:
 
     virtual void		initCallBacks() = 0;
 
-    QAbstractSeries*		getQSeries();
-
 protected:
-				uiChartSeries(QAbstractSeries*);
+				uiChartSeries();
 
-    QAbstractSeries*		qabstractseries_;
+    BufferString		name_;
+    bool			visible_ = true;
+    ObjectSet<uiChartAxis>	axes_;
 };
 
 
@@ -88,19 +77,19 @@ public:
     CNotifier<uiXYChartSeries,const Geom::PointF&>	hoverOff;
 
 protected:
-			uiXYChartSeries(QXYSeries*);
+			uiXYChartSeries();
 
     void		showCallout(CallBacker*);
     void		hideCallout(CallBacker*);
 
-    QXYSeries*			qxyseries_ = nullptr;
-    uiCallout*			callout_ = nullptr;
-    BufferString		callouttxt_;
-    int				nrdecx_ = 2;
-    int				nrdecy_ = 2;
-
-private:
-    i_xySeriesMsgHandler*	msghandler_ = nullptr;
+    TypeSet<float>	xs_;
+    TypeSet<float>	ys_;
+    uiCallout*		callout_ = nullptr;
+    BufferString	callouttxt_;
+    int			nrdecx_ = 2;
+    int			nrdecy_ = 2;
+    bool		pointlabelsvisible_ = false;
+    BufferString	pointlabelsformat_;
 };
 
 
@@ -121,10 +110,9 @@ public:
 
     void		copyPoints(const uiLineSeries&);
 
-    QLineSeries*	getQLineSeries();
-
 protected:
-    QLineSeries*		qlineseries_;
+    OD::LineStyle		linestyle_;
+    bool			pointsvisible_ = false;
     OD::LineStyle::Type		savedlinetype_ = OD::LineStyle::Solid;
 };
 
@@ -150,10 +138,11 @@ public:
 
     void		copyPoints(const uiScatterSeries&);
 
-    QScatterSeries*	getQScatterSeries();
-
 protected:
-    QScatterSeries*	qscatterseries_;
+    MarkerShape		shape_ = Circle;
+    OD::Color		color_ = OD::Color::Black();
+    OD::Color		bordercolor_ = OD::Color::Black();
+    float		markersize_ = 5.f;
 };
 
 
@@ -183,11 +172,11 @@ public:
 
     void		initCallBacks() override;
 
-    QAreaSeries*	getQAreaSeries();
-
 protected:
-    QAreaSeries*		qareaseries_;
     uiLineSeries*		upperseries_ = nullptr;
     uiLineSeries*		lowerseries_ = nullptr;
+    OD::LineStyle		borderstyle_;
+    OD::Color			color_ = OD::Color::NoColor();
+    bool			pointsvisible_ = false;
     OD::LineStyle::Type		savedlinetype_ = OD::LineStyle::Solid;
 };

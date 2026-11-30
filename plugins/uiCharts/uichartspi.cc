@@ -19,7 +19,7 @@ mDefODPluginInfo(uiCharts)
 	"OpendTect Pro",
 	"dGB Earth Sciences",
 	"=od",
-	"Isolation layer for QtCharts"));
+	"Isolation layer for JKQtPlotter"));
     return &retpi;
 }
 

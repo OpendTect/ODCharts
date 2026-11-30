@@ -13,16 +13,7 @@ ________________________________________________________________________
 #include "bufstring.h"
 #include "draw.h"
 #include "odcommonenums.h"
-
-#if QT_VERSION < x060000
-    using namespace QtCharts;
-#endif
-
-class QAbstractAxis;
-class QLogValueAxis;
-class QValueAxis;
-
-class i_valueAxisMsgHandler;
+#include "uistring.h"
 
 
 mExpClass(uiCharts) uiChartAxis : public CallBacker
@@ -78,14 +69,32 @@ public:
 
     AxisType		type() const;
 
-    QAbstractAxis*	getQAxis();
-
     CNotifier<uiChartAxis,const Interval<float>&>	rangeChanged;
 
 protected:
-			uiChartAxis(QAbstractAxis*);
+			uiChartAxis(AxisType);
 
-    QAbstractAxis*	qabstractaxis_;
+    void		setOrientation(OD::Orientation);
+
+    AxisType		type_;
+    OD::Orientation	orientation_ = OD::Horizontal;
+    uiString		title_;
+    OD::Color		titlecolor_ = OD::Color::Black();
+    OD::LineStyle	linestyle_;
+    OD::LineStyle	gridstyle_;
+    OD::LineStyle	minorgridstyle_;
+    bool		linevisible_ = true;
+    bool		labelsvisible_ = true;
+    bool		gridvisible_ = true;
+    bool		minorgridvisible_ = false;
+    Interval<float>	range_;
+    bool		reversed_ = false;
+    int			tickcount_ = 5;
+    int			minortickcount_ = 0;
+    float		tickinterval_ = mUdf(float);
+    float		tickanchor_ = mUdf(float);
+
+    friend class	uiChart;
 };
 
 
@@ -111,11 +120,9 @@ public:
     void		applyNiceNumbers();
 
 protected:
-    QValueAxis*		qvalueaxis_;
     Interval<float>	axislimits_;
-
-private:
-    i_valueAxisMsgHandler*	msghandler_;
+    BufferString	labelformat_;
+    TickType		ticktype_ = TicksFixed;
 };
 
 
@@ -125,13 +132,12 @@ public:
 			uiLogValueAxis();
 			~uiLogValueAxis();
 
-
     void 		setLabelFormat(const char*);
     BufferString	labelFormat() const;
 
     void		setBase(float);
 
 protected:
-    QLogValueAxis*	qlogvalueaxis_;
-
+    BufferString	labelformat_;
+    float		base_ = 10.f;
 };

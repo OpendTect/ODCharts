@@ -17,15 +17,8 @@ ________________________________________________________________________
 #include "geometry.h"
 #include "odcommonenums.h"
 
-#if QT_VERSION < x060000
-    using namespace QtCharts;
-#endif
-
-class ODChart;
-class QChart;
 class uiChartAxis;
 class uiChartSeries;
-class i_chartMsgHandler;
 
 mExpClass(uiCharts) uiChart : public CallBacker
 {
@@ -60,17 +53,21 @@ public:
     void			setTitleBold(bool);
     BufferString		title() const;
 
-    QChart*			getQChart();
-
     Notifier<uiChart>		plotAreaChanged;
     Notifier<uiChart>		needsRedraw;
 
 protected:
-    ODChart*			odchart_;
     ObjectSet<uiChartAxis>	axes_;
+    ObjectSet<uiChartSeries>	series_;
 
     void			axisRangeChgCB(CallBacker*);
 
 private:
-    i_chartMsgHandler*		msghandler_;
+    BufferString		title_;
+    bool			titlebold_ = false;
+    OD::Color			bgcolor_ = OD::Color::White();
+    bool			legendvisible_ = true;
+    OD::Edge			legendpos_ = OD::Edge::Top;
+    Geom::RectI			margins_;
+    Geom::RectF			plotarea_;
 };

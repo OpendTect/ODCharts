@@ -12,35 +12,29 @@ ________________________________________________________________________
 #include "uiobjbodyimpl.h"
 #include "chartutils.h"
 
-#include <QApplication>
-#include <QChart>
-#include <QChartView>
+#include <QMouseEvent>
+#include <QPalette>
+#include <QWidget>
 
-#if QT_VERSION < QT_VERSION_CHECK(6,0,0)
-    using namespace QtCharts;
-#endif
 
-class ODChartView : public uiObjBodyImpl<uiChartView,QChartView>
+class ODChartView : public uiObjBodyImpl<uiChartView,QWidget>
 {
 public:
 
 ODChartView( uiChartView& hndle, uiParent* p, const char* nm )
-    : uiObjBodyImpl<uiChartView,QChartView>(hndle,p,nm)
+    : uiObjBodyImpl<uiChartView,QWidget>(hndle,p,nm)
 {
-    setInteractive( true );
-    setRenderHint(QPainter::Antialiasing);
 }
 
 
 ~ODChartView()
 {
 }
+
     Qt::MouseButton		lastmousebut_ = Qt::NoButton;
     Qt::KeyboardModifiers	lastkeymod_ = Qt::NoModifier;
-protected:
-    bool		panning_ = false;
-    QPointF		lastmousepos_;
 
+protected:
     void		mouseMoveEvent(QMouseEvent*) override;
     void		mouseReleaseEvent(QMouseEvent*) override;
     void		mousePressEvent(QMouseEvent*) override;
@@ -53,22 +47,7 @@ void ODChartView::mouseMoveEvent( QMouseEvent* ev )
     lastmousebut_ = ev->button();
     lastkeymod_ = ev->modifiers();
     handle_.mouseMove.trigger( Geom::PointF(ev->pos().x(), ev->pos().y()) );
-
-    if ( panning_ )
-    {
-	auto dpos = ev->pos() - lastmousepos_;
-	if ( rubberBand()==VerticalRubberBand )
-	    chart()->scroll( 0, dpos.y() );
-	else if ( rubberBand()==HorizontalRubberBand )
-	    chart()->scroll( dpos.x(), 0 );
-	else
-	    chart()->scroll( dpos.x(), dpos.y() );
-
-	lastmousepos_ = ev->pos();
-	ev->accept();
-    }
-
-    QChartView::mouseMoveEvent( ev );
+    QWidget::mouseMoveEvent( ev );
 }
 
 
@@ -77,25 +56,7 @@ void ODChartView::mouseReleaseEvent( QMouseEvent* ev )
     lastmousebut_ = ev->button();
     lastkeymod_ = ev->modifiers();
     handle_.mouseRelease.trigger( Geom::PointF(ev->pos().x(), ev->pos().y()) );
-
-    if ( ev->button() == Qt::MiddleButton )
-    {
-	panning_ = false;
-	auto dpos = ev->pos() - lastmousepos_;
-	if ( rubberBand() == VerticalRubberBand )
-	    chart()->scroll( 0, dpos.y() );
-	else if ( rubberBand() == HorizontalRubberBand )
-	    chart()->scroll( dpos.x(), 0 );
-	else
-	    chart()->scroll( dpos.x(), dpos.y() );
-
-	lastmousepos_ = ev->pos();
-	ev->accept();
-	QApplication::restoreOverrideCursor();
-    }
-    else
-	QChartView::mouseReleaseEvent( ev );
-
+    QWidget::mouseReleaseEvent( ev );
 }
 
 
@@ -104,23 +65,7 @@ void ODChartView::mousePressEvent( QMouseEvent* ev )
     lastmousebut_ = ev->button();
     lastkeymod_ = ev->modifiers();
     handle_.mousePress.trigger( Geom::PointF(ev->pos().x(), ev->pos().y()) );
-
-    if ( ev->button() == Qt::MiddleButton )
-    {
-	if ( rubberBand() == VerticalRubberBand )
-	    QApplication::setOverrideCursor( QCursor(Qt::SizeVerCursor) );
-	else if ( rubberBand() == HorizontalRubberBand )
-	    QApplication::setOverrideCursor( QCursor(Qt::SizeHorCursor) );
-	else
-	    QApplication::setOverrideCursor( QCursor(Qt::SizeAllCursor) );
-
-	panning_ = true;
-	lastmousepos_ = ev->pos();
-	ev->accept();
-    }
-    else
-	QChartView::mousePressEvent( ev );
-
+    QWidget::mousePressEvent( ev );
 }
 
 
@@ -152,8 +97,6 @@ uiChartView::~uiChartView()
 void uiChartView::setChart( uiChart* chart )
 {
     uichart_ = chart;
-    if ( uichart_ )
-	odchartview_->setChart( uichart_->getQChart() );
 }
 
 
@@ -166,13 +109,16 @@ ODChartView& uiChartView::mkbody( uiParent* p, const char* nm )
 
 void uiChartView::setBackgroundColor( const OD::Color& col )
 {
+    QPalette pal = odchartview_->palette();
     if ( col==OD::Color::NoColor() )
-	odchartview_->setBackgroundBrush( QBrush(Qt::NoBrush) );
+	odchartview_->setAutoFillBackground( false );
     else
     {
 	QColor qcol;
 	toQColor( qcol, col );
-	odchartview_->setBackgroundBrush( QBrush(qcol) );
+	pal.setColor( QPalette::Window, qcol );
+	odchartview_->setPalette( pal );
+	odchartview_->setAutoFillBackground( true );
     }
 }
 
@@ -183,17 +129,8 @@ void uiChartView::setMinimumSize( int w, int h )
 }
 
 
-void uiChartView::setZoomStyle( ZoomStyle style )
+void uiChartView::setZoomStyle( ZoomStyle )
 {
-    QChartView::RubberBand rb = QChartView::NoRubberBand;
-    if ( style == VerticalZoom )
-	rb = QChartView::VerticalRubberBand;
-    if ( style == HorizontalZoom )
-	rb = QChartView::HorizontalRubberBand;
-    if ( style == RectangleZoom )
-	rb = QChartView::RectangleRubberBand;
-
-    odchartview_->setRubberBand( rb );
 }
 
 
