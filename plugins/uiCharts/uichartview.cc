@@ -12,17 +12,17 @@ ________________________________________________________________________
 #include "uiobjbodyimpl.h"
 #include "chartutils.h"
 
+#include "jkqtplotter/jkqtplotter.h"
+
 #include <QMouseEvent>
-#include <QPalette>
-#include <QWidget>
 
 
-class ODChartView : public uiObjBodyImpl<uiChartView,QWidget>
+class ODChartView : public uiObjBodyImpl<uiChartView,JKQTPlotter>
 {
 public:
 
 ODChartView( uiChartView& hndle, uiParent* p, const char* nm )
-    : uiObjBodyImpl<uiChartView,QWidget>(hndle,p,nm)
+    : uiObjBodyImpl<uiChartView,JKQTPlotter>(hndle,p,nm)
 {
 }
 
@@ -47,7 +47,7 @@ void ODChartView::mouseMoveEvent( QMouseEvent* ev )
     lastmousebut_ = ev->button();
     lastkeymod_ = ev->modifiers();
     handle_.mouseMove.trigger( Geom::PointF(ev->pos().x(), ev->pos().y()) );
-    QWidget::mouseMoveEvent( ev );
+    JKQTPlotter::mouseMoveEvent( ev );
 }
 
 
@@ -56,7 +56,7 @@ void ODChartView::mouseReleaseEvent( QMouseEvent* ev )
     lastmousebut_ = ev->button();
     lastkeymod_ = ev->modifiers();
     handle_.mouseRelease.trigger( Geom::PointF(ev->pos().x(), ev->pos().y()) );
-    QWidget::mouseReleaseEvent( ev );
+    JKQTPlotter::mouseReleaseEvent( ev );
 }
 
 
@@ -65,7 +65,7 @@ void ODChartView::mousePressEvent( QMouseEvent* ev )
     lastmousebut_ = ev->button();
     lastkeymod_ = ev->modifiers();
     handle_.mousePress.trigger( Geom::PointF(ev->pos().x(), ev->pos().y()) );
-    QWidget::mousePressEvent( ev );
+    JKQTPlotter::mousePressEvent( ev );
 }
 
 
@@ -90,13 +90,21 @@ uiChartView::uiChartView( uiParent* p, const char* nm )
 
 uiChartView::~uiChartView()
 {
+    if ( uichart_ )
+	uichart_->detachPlotter();
+
     delete odchartview_;
 }
 
 
 void uiChartView::setChart( uiChart* chart )
 {
+    if ( uichart_ )
+	uichart_->detachPlotter();
+
     uichart_ = chart;
+    if ( uichart_ )
+	uichart_->attachPlotter( *odchartview_->getPlotter() );
 }
 
 
@@ -109,17 +117,11 @@ ODChartView& uiChartView::mkbody( uiParent* p, const char* nm )
 
 void uiChartView::setBackgroundColor( const OD::Color& col )
 {
-    QPalette pal = odchartview_->palette();
-    if ( col==OD::Color::NoColor() )
-	odchartview_->setAutoFillBackground( false );
-    else
-    {
-	QColor qcol;
+    QColor qcol( Qt::transparent );
+    if ( col != OD::Color::NoColor() )
 	toQColor( qcol, col );
-	pal.setColor( QPalette::Window, qcol );
-	odchartview_->setPalette( pal );
-	odchartview_->setAutoFillBackground( true );
-    }
+
+    odchartview_->getPlotter()->setBackgroundColor( qcol );
 }
 
 

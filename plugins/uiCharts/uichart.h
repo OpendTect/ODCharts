@@ -19,6 +19,9 @@ ________________________________________________________________________
 
 class uiChartAxis;
 class uiChartSeries;
+class i_chartMsgHandler;
+class JKQTBasePlotter;
+class JKQTPDatastore;
 
 mExpClass(uiCharts) uiChart : public CallBacker
 {
@@ -59,10 +62,18 @@ public:
 protected:
     ObjectSet<uiChartAxis>	axes_;
     ObjectSet<uiChartSeries>	series_;
+    JKQTPDatastore&		datastore_;
+    JKQTBasePlotter*		plotter_ = nullptr;
 
     void			axisRangeChgCB(CallBacker*);
+    void			attachPlotter(JKQTBasePlotter&);
+    void			detachPlotter();
+    void			applySettings();
+
+    friend class		uiChartView;
 
 private:
+    i_chartMsgHandler*		msghandler_ = nullptr;
     BufferString		title_;
     bool			titlebold_ = false;
     OD::Color			bgcolor_ = OD::Color::White();

@@ -42,5 +42,5 @@ protected:
     ODChartView&		mkbody(uiParent*,const char*);
     ODChartView*		odchartview_;
 
-    uiChart*			uichart_;
+    uiChart*			uichart_ = nullptr;
 };

@@ -73,6 +73,15 @@ macro( OD_FIND_JKQTPLOTTER )
 	    if( NOT TARGET ${_jkqt_tgt} )
 		continue()
 	    endif()
+	    # OpendTect defines NOMINMAX itself (msvcdefs.h)
+	    get_target_property( _jkqt_defs ${_jkqt_tgt}
+				 INTERFACE_COMPILE_DEFINITIONS )
+	    if ( _jkqt_defs )
+		list( REMOVE_ITEM _jkqt_defs NOMINMAX )
+		set_target_properties( ${_jkqt_tgt} PROPERTIES
+				INTERFACE_COMPILE_DEFINITIONS "${_jkqt_defs}" )
+	    endif()
+	    unset( _jkqt_defs )
 	    target_compile_options( ${_jkqt_tgt} PRIVATE
 		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-shadow>
 		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-unused-variable>
