@@ -10,69 +10,30 @@ ________________________________________________________________________
 #include "uichart.h"
 #include "uichartaxes.h"
 #include "uichartseries.h"
-#include "chartutils.h"
-#include "i_qchart.h"
-
-#include <QChart>
-#include <QLegend>
-
-mUseQtnamespace
-
-
-class ODChart : public QChart
-{
-public:
-ODChart()
-    : QChart()
-{}
-
-~ODChart()
-{}
-
-int numAxes( OD::Orientation orient ) const
-{
-    const Qt::Orientations qorient =
-			orient==OD::Vertical ? Qt::Vertical : Qt::Horizontal;
-    return axes( qorient ).size();
-}
-};
+#include "uistring.h"
 
 
 uiChart::uiChart()
     : plotAreaChanged(this)
     , needsRedraw(this)
-    , odchart_(new ODChart)
 {
-    msghandler_ = new i_chartMsgHandler( this, odchart_ );
 }
 
 
 uiChart::~uiChart()
 {
-    delete odchart_;
-    delete msghandler_;
     deepErase( axes_ );
     detachAllNotifiers();
 }
 
 
-static Qt::Alignment getQtAlignmentForEdge( OD::Edge edge )
+void uiChart::addAxis( uiChartAxis* axis, OD::Edge edge )
 {
-    if ( edge == OD::Bottom )
-	return Qt::AlignBottom;
-    if ( edge == OD::Left )
-	return Qt::AlignLeft;
-    if ( edge == OD::Right )
-	return Qt::AlignRight;
-    
-    return Qt::AlignTop;
-}
+    if ( !axis )
+	return;
 
-
-void uiChart::addAxis( uiChartAxis* axis, OD::Edge all )
-{
-    Qt::Alignment qall = getQtAlignmentForEdge( all );
-    odchart_->addAxis( axis->getQAxis(), qall );
+    const bool isvertical = edge==OD::Edge::Left || edge==OD::Edge::Right;
+    axis->setOrientation( isvertical ? OD::Vertical : OD::Horizontal );
     axes_ += axis;
     mAttachCB( axis->rangeChanged, uiChart::axisRangeChgCB );
 }
@@ -80,67 +41,64 @@ void uiChart::addAxis( uiChartAxis* axis, OD::Edge all )
 
 void uiChart::addSeries( uiChartSeries* series )
 {
-    odchart_->addSeries( series->getQSeries() );
-    odchart_->legend()->setMarkerShape( QLegend::MarkerShapeFromSeries );
+    if ( series )
+	series_.addIfNew( series );
 }
 
 
 OD::Color uiChart::backgroundColor() const
 {
-    QColor qcol = odchart_->backgroundBrush().style()!=Qt::SolidPattern ? Qt::white
-					 : odchart_->backgroundBrush().color();
-    return fromQColor( qcol );
+    return bgcolor_;
 }
 
 
 void uiChart::displayLegend( bool yn )
 {
-    yn ? odchart_->legend()->show() : odchart_->legend()->hide();
+    legendvisible_ = yn;
 }
 
 
 void uiChart::setLegendPos( OD::Edge edge )
 {
-    odchart_->legend()->setAlignment( getQtAlignmentForEdge(edge) );
+    legendpos_ = edge;
 }
 
 
 Geom::RectI uiChart::margins() const
 {
-    const QMargins qm = odchart_->margins();
-    return Geom::RectI( qm.left(), qm.top(), qm.right(), qm.bottom() );
+    return margins_;
 }
 
 
 Geom::PointF uiChart::mapToPosition( const Geom::PointF& value,
-				     uiChartSeries* series )
+				     uiChartSeries* )
 {
-    const QPointF qpos = odchart_->mapToPosition( QPoint(value.x_, value.y_),
-			series ? series->getQSeries() : nullptr );
-    return Geom::PointF( qpos.x(), qpos.y() );
+    return value;
 }
 
 
-Geom::PointF uiChart::mapToValue( const Geom::PointF& pos,
-				  uiChartSeries* series )
+Geom::PointF uiChart::mapToValue( const Geom::PointF& pos, uiChartSeries* )
 {
-    const QPointF qpos = odchart_->mapToValue( QPoint(pos.x_, pos.y_),
-			series ? series->getQSeries() : nullptr );
-    return Geom::PointF( qpos.x(), qpos.y() );
+    return pos;
 }
 
 
 int uiChart::numAxes( OD::Orientation orient ) const
 {
-    return odchart_->numAxes( orient );
+    int nraxes = 0;
+    for ( const auto* axis : axes_ )
+    {
+	if ( axis->orientation()==orient )
+	    nraxes++;
+    }
+
+    return nraxes;
 }
 
 
 Geom::RectF uiChart::plotArea() const
 {
-    const QRectF qrect = odchart_->plotArea();
-    return Geom::RectF( qrect.left(), qrect.top(), qrect.right(),
-			qrect.bottom() );
+    return plotarea_;
 }
 
 
@@ -151,7 +109,7 @@ uiChartAxis* uiChart::getAxis( OD::Orientation orient, int idx )
     {
 	if ( axis->orientation()==orient )
 	{
-	    if ( iax==idx)
+	    if ( iax==idx )
 		return axis;
 
 	    iax++;
@@ -162,20 +120,14 @@ uiChartAxis* uiChart::getAxis( OD::Orientation orient, int idx )
 }
 
 
-void uiChart::removeAllAxes( OD::Orientation orient, uiChartSeries* series )
+void uiChart::removeAllAxes( OD::Orientation, uiChartSeries* )
 {
-    const Qt::Orientations qorient =
-		orient==OD::Vertical ? Qt::Vertical : Qt::Horizontal;
-    auto qaxes = odchart_->axes( qorient,
-				 series ? series->getQSeries() : nullptr );
-    for ( auto* qaxis : std::as_const(qaxes) )
-	odchart_->removeAxis( qaxis );
 }
 
 
 void uiChart::removeAllSeries()
 {
-    odchart_->removeAllSeries();
+    series_.erase();
 }
 
 
@@ -184,85 +136,65 @@ void uiChart::removeAxis( uiChartAxis* axis )
     if ( !axis )
 	return;
 
-    odchart_->removeAxis( axis->getQAxis() );
     mDetachCB( axis->rangeChanged, uiChart::axisRangeChgCB );
-
 }
 
 
 void uiChart::removeSeries( uiChartSeries* series )
 {
     if ( series )
-	odchart_->removeSeries( series->getQSeries() );
+	series_ -= series;
 }
 
 
-void uiChart::setAcceptHoverEvents( bool yn )
+void uiChart::setAcceptHoverEvents( bool )
 {
-    odchart_->setAcceptHoverEvents( yn );
 }
 
 
 void uiChart::setBackgroundColor( const OD::Color& col )
 {
-    if ( col==OD::Color::NoColor() )
-	odchart_->setBackgroundBrush( QBrush(Qt::NoBrush) );
-    else
-    {
-	QColor qcol;
-	toQColor( qcol, col );
-	odchart_->setBackgroundBrush( QBrush(qcol) );
-    }
+    bgcolor_ = col;
 }
 
 
 void uiChart::setPlotArea( const Geom::RectF& rect )
 {
-    const QRectF qrect( rect.left(), rect.top(), rect.right(), rect.bottom() );
-    odchart_->setPlotArea( qrect );
+    plotarea_ = rect;
 }
 
 
 void uiChart::setMargins( int left, int top, int right, int bottom )
 {
-    odchart_->setMargins( QMargins(left,top,right,bottom) );
+    margins_ = Geom::RectI( left, top, right, bottom );
 }
 
 
 void uiChart::setTitle( const char* title )
 {
-    odchart_->setTitle( title );
+    title_ = title;
 }
 
 
 void uiChart::setTitle( const uiString& title )
 {
-    QString qstr;
-    title.fillQString( qstr );
-    odchart_->setTitle( qstr );
+    title_ = title.getString();
 }
 
 
 void uiChart::setTitleBold( bool yn )
 {
-    QFont titlefont = odchart_->titleFont();
-    titlefont.setBold( yn );
-    odchart_->setTitleFont( titlefont );
+    titlebold_ = yn;
 }
 
 
 BufferString uiChart::title() const
 {
-    return BufferString( odchart_->title() );
+    return title_;
 }
 
 
 void uiChart::axisRangeChgCB( CallBacker* )
 {
     needsRedraw.trigger();
-}
-
-QChart* uiChart::getQChart()
-{
-    return sCast(QChart*,odchart_);
 }

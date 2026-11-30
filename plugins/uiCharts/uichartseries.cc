@@ -8,22 +8,12 @@ ________________________________________________________________________
 -*/
 
 #include "uichartseries.h"
-#include "i_qchartseries.h"
 
 #include "uicallout.h"
 #include "uichartaxes.h"
 
-#include "chartutils.h"
 
-#include <QAreaSeries>
-#include <QLineSeries>
-#include <QScatterSeries>
-
-mUseQtnamespace
-
-
-uiChartSeries::uiChartSeries( QAbstractSeries* series )
-    : qabstractseries_(series)
+uiChartSeries::uiChartSeries()
 {
 }
 
@@ -35,45 +25,38 @@ uiChartSeries::~uiChartSeries()
 
 void uiChartSeries::attachAxis( uiChartAxis* axis )
 {
-    qabstractseries_->attachAxis( axis->getQAxis() );
+    if ( axis )
+	axes_.addIfNew( axis );
 }
 
 
 void uiChartSeries::setName( const char* nm )
 {
-    qabstractseries_->setName( nm );
+    name_ = nm;
 }
 
 
 BufferString uiChartSeries::name() const
 {
-    BufferString str( qabstractseries_->name() );
-    return str;
+    return name_;
 }
 
 
 bool uiChartSeries::isVisible() const
 {
-    return qabstractseries_->isVisible();
+    return visible_;
 }
 
 
 void uiChartSeries::setVisible( bool yn )
 {
-    qabstractseries_->setVisible( yn );
-}
-
-
-QAbstractSeries* uiChartSeries::getQSeries()
-{
-    return qabstractseries_;
+    visible_ = yn;
 }
 
 
 // uiXYChartSeries
-uiXYChartSeries::uiXYChartSeries( QXYSeries* series )
-    : uiChartSeries(series)
-    , pressed(this)
+uiXYChartSeries::uiXYChartSeries()
+    : pressed(this)
     , released(this)
     , clicked(this)
     , doubleClicked(this)
@@ -81,7 +64,6 @@ uiXYChartSeries::uiXYChartSeries( QXYSeries* series )
     , hoverOff(this)
     , callouttxt_("X: %1\nY:%2")
 {
-    qxyseries_ = qobject_cast<QXYSeries*>(qabstractseries_);
 }
 
 
@@ -89,13 +71,11 @@ uiXYChartSeries::~uiXYChartSeries()
 {
     detachAllNotifiers();
     delete callout_;
-    delete msghandler_;
 }
 
 
 void uiXYChartSeries::initCallBacks()
 {
-    msghandler_ = new i_xySeriesMsgHandler( this, qxyseries_ );
     mAttachCB( this->hoverOn, uiXYChartSeries::showCallout );
     mAttachCB( this->hoverOff, uiXYChartSeries::hideCallout );
 }
@@ -103,7 +83,8 @@ void uiXYChartSeries::initCallBacks()
 
 void uiXYChartSeries::clear()
 {
-    qxyseries_->clear();
+    xs_.erase();
+    ys_.erase();
 }
 
 
@@ -115,55 +96,45 @@ bool uiXYChartSeries::validIdx( int idx ) const
 
 void uiXYChartSeries::append( float x, float y )
 {
-    if ( !mIsUdf(x) && !mIsUdf(y) )
-	qxyseries_->append( qreal(x), qreal(y) );
+    if ( mIsUdf(x) || mIsUdf(y) )
+	return;
+
+    xs_ += x;
+    ys_ += y;
 }
 
 
 void uiXYChartSeries::append( int num, float* xarr, float* yarr )
 {
-
-    for ( float *px=xarr, *py=yarr; px<xarr+num; px++, py++ )
-    {
-	if ( mIsUdf(*px) || mIsUdf(*py) )
-	    continue;
-
-	qxyseries_->append( qreal(*px), qreal(*py) );
-    }
+    for ( int idx=0; idx<num; idx++ )
+	append( xarr[idx], yarr[idx] );
 }
 
 
 float uiXYChartSeries::x( int idx ) const
 {
-    if ( !validIdx(idx) )
-	return mUdf(float);
-
-    return qxyseries_->at( idx ).x();
+    return validIdx(idx) ? xs_[idx] : mUdf(float);
 }
 
 
 float uiXYChartSeries::y( int idx ) const
 {
-    if ( !validIdx(idx) )
-	return mUdf(float);
-
-    return qxyseries_->at( idx ).y();
+    return validIdx(idx) ? ys_[idx] : mUdf(float);
 }
 
 
 void uiXYChartSeries::replace( int sz, const float* xarr, const float* yarr,
 			       float xshift, float yshift )
 {
-    QVector<QPointF> points( sz );
+    clear();
     for ( int idx=0; idx<sz; idx++ )
     {
 	if ( mIsUdf(xarr[idx]) || mIsUdf(yarr[idx]) )
 	    continue;
 
-	points[idx] = QPointF( xarr[idx]+xshift, yarr[idx]+yshift );
+	xs_ += xarr[idx] + xshift;
+	ys_ += yarr[idx] + yshift;
     }
-
-    qxyseries_->replace( points );
 }
 
 
@@ -172,11 +143,9 @@ bool uiXYChartSeries::replace_x( int sz, const float* xarr, float xshift )
     if ( sz != size() )
 	return false;
 
-    QVector<QPointF> points = qxyseries_->points();
     for ( int idx=0; idx<sz; idx++ )
-	points[idx].setX( xarr[idx]+xshift );
+	xs_[idx] = xarr[idx] + xshift;
 
-    qxyseries_->replace( points );
     return true;
 }
 
@@ -186,28 +155,22 @@ bool uiXYChartSeries::replace_y( int sz, const float* yarr, float yshift )
     if ( sz != size() )
 	return false;
 
-    QVector<QPointF> points = qxyseries_->points();
     for ( int idx=0; idx<sz; idx++ )
-	points[idx].setY( yarr[idx]+yshift );
+	ys_[idx] = yarr[idx] + yshift;
 
-    qxyseries_->replace( points );
     return true;
 }
 
 
 void uiXYChartSeries::setAll_Y( float newy )
 {
-    QVector<QPointF> points = qxyseries_->points();
-    for ( int idx=0; idx<size(); idx++ )
-	points[idx].setY( newy );
-
-    qxyseries_->replace( points );
+    ys_.setAll( newy );
 }
 
 
 int uiXYChartSeries::size() const
 {
-    return qxyseries_->count();
+    return xs_.size();
 }
 
 
@@ -227,13 +190,13 @@ void uiXYChartSeries::setCalloutTxt( const char* txt, int nrdecx, int nrdecy )
 
 void uiXYChartSeries::setPointLabelsVisible( bool yn )
 {
-    qxyseries_->setPointLabelsVisible( yn );
+    pointlabelsvisible_ = yn;
 }
 
 
 void uiXYChartSeries::setPointLabelsFormat( const char* fmt )
 {
-    qxyseries_->setPointLabelsFormat( fmt );
+    pointlabelsformat_ = fmt;
 }
 
 
@@ -278,9 +241,7 @@ void uiXYChartSeries::hideCallout( CallBacker* )
 
 // uiLineSeries
 uiLineSeries::uiLineSeries()
-    : uiXYChartSeries(new QLineSeries)
 {
-    qlineseries_ = qobject_cast<QLineSeries*>(qxyseries_);
 }
 
 
@@ -289,73 +250,58 @@ uiLineSeries::~uiLineSeries()
 }
 
 
-void uiLineSeries::setLineStyle( const OD::LineStyle& ls, bool usetransp )
+void uiLineSeries::setLineStyle( const OD::LineStyle& ls, bool )
 {
-    QPen qpen;
-    toQPen( qpen, ls, usetransp, true );
-    qlineseries_->setPen( qpen );
+    linestyle_ = ls;
 }
 
 
 OD::LineStyle uiLineSeries::lineStyle() const
 {
-    return fromQPen( qlineseries_->pen() );
+    return linestyle_;
 }
 
 
 void uiLineSeries::copyPoints( const uiLineSeries& other )
 {
-    qlineseries_->replace( other.qlineseries_->points() );
+    xs_ = other.xs_;
+    ys_ = other.ys_;
 }
 
 
 bool uiLineSeries::pointsVisible() const
 {
-    return qlineseries_->pointsVisible();
+    return pointsvisible_;
 }
 
 
 void uiLineSeries::setPointsVisible( bool yn )
 {
-    qlineseries_->setPointsVisible( yn );
+    pointsvisible_ = yn;
 }
 
 
 bool uiLineSeries::lineVisible() const
 {
-    return lineStyle().type_ != OD::LineStyle::None;
+    return linestyle_.type_ != OD::LineStyle::None;
 }
 
 
 void uiLineSeries::setLineVisible( bool yn )
 {
     if ( yn && !lineVisible() )
-    {
-	OD::LineStyle ls = lineStyle();
-	ls.type_ = savedlinetype_;
-	setLineStyle( ls );
-    }
+	linestyle_.type_ = savedlinetype_;
     else if ( !yn && lineVisible() )
     {
-	OD::LineStyle ls = lineStyle();
-	savedlinetype_ = ls.type_;
-	ls.type_ = OD::LineStyle::None;
-	setLineStyle( ls );
+	savedlinetype_ = linestyle_.type_;
+	linestyle_.type_ = OD::LineStyle::None;
     }
-}
-
-
-QLineSeries* uiLineSeries::getQLineSeries()
-{
-    return qlineseries_;
 }
 
 
 // uiScatterSeries
 uiScatterSeries::uiScatterSeries()
-    : uiXYChartSeries(new QScatterSeries)
 {
-    qscatterseries_ = qobject_cast<QScatterSeries*>(qxyseries_);
 }
 
 
@@ -366,76 +312,64 @@ uiScatterSeries::~uiScatterSeries()
 
 uiScatterSeries::MarkerShape uiScatterSeries::shape() const
 {
-    return sCast(uiScatterSeries::MarkerShape,qscatterseries_->markerShape());
+    return shape_;
 }
 
 
 OD::Color uiScatterSeries::color() const
 {
-    return fromQColor( qscatterseries_->color() );
+    return color_;
 }
 
 
 OD::Color uiScatterSeries::borderColor() const
 {
-    return fromQColor( qscatterseries_->borderColor() );
+    return bordercolor_;
 }
 
 
 float uiScatterSeries::markerSize() const
 {
-    return qscatterseries_->markerSize();
+    return markersize_;
 }
 
 
-void uiScatterSeries::setShape( uiScatterSeries::MarkerShape shp )
+void uiScatterSeries::setShape( MarkerShape shp )
 {
-    qscatterseries_->setMarkerShape( sCast(QScatterSeries::MarkerShape,shp) );
+    shape_ = shp;
 }
 
 
 void uiScatterSeries::setColor( OD::Color color )
 {
-    QColor qcol;
-    toQColor( qcol, color, true );
-    qscatterseries_->setColor( qcol );
+    color_ = color;
 }
 
 
 void uiScatterSeries::setBorderColor( OD::Color color )
 {
-    QColor qcol;
-    toQColor( qcol, color );
-    qscatterseries_->setBorderColor( qcol );
+    bordercolor_ = color;
 }
 
 
 void uiScatterSeries::setMarkerSize( float size )
 {
-    qscatterseries_->setMarkerSize( qreal(size) );
+    markersize_ = size;
 }
 
 
 void uiScatterSeries::copyPoints( const uiScatterSeries& other )
 {
-    qscatterseries_->replace( other.qscatterseries_->points() );
-}
-
-
-QScatterSeries* uiScatterSeries::getQScatterSeries()
-{
-    return qscatterseries_;
+    xs_ = other.xs_;
+    ys_ = other.ys_;
 }
 
 
 // uiAreaSeries
 uiAreaSeries::uiAreaSeries( uiLineSeries* upper, uiLineSeries* lower )
-    : uiChartSeries(new QAreaSeries(upper->getQLineSeries(),
-				    lower ? lower->getQLineSeries() : nullptr))
-    , upperseries_(upper)
+    : upperseries_(upper)
     , lowerseries_(lower)
 {
-    qareaseries_ = qobject_cast<QAreaSeries*>(qabstractseries_);
 }
 
 
@@ -446,29 +380,25 @@ uiAreaSeries::~uiAreaSeries()
 
 OD::Color uiAreaSeries::color() const
 {
-    return fromQColor( qareaseries_->color() );
+    return color_;
 }
 
 
 OD::LineStyle uiAreaSeries::borderStyle() const
 {
-    return fromQPen( qareaseries_->pen() );
+    return borderstyle_;
 }
 
 
 void uiAreaSeries::setColor( OD::Color color )
 {
-    QColor qcol;
-    toQColor( qcol, color );
-    qareaseries_->setColor( qcol );
+    color_ = color;
 }
 
 
-void uiAreaSeries::setBorderStyle( const OD::LineStyle& ls, bool usetransp )
+void uiAreaSeries::setBorderStyle( const OD::LineStyle& ls, bool )
 {
-    QPen qpen;
-    toQPen( qpen, ls, usetransp, true );
-    qareaseries_->setPen( qpen );
+    borderstyle_ = ls;
 }
 
 
@@ -487,58 +417,45 @@ uiLineSeries* uiAreaSeries::lowerSeries() const
 void uiAreaSeries::setUpperSeries( uiLineSeries* series )
 {
     upperseries_ = series;
-    qareaseries_->setUpperSeries( series->getQLineSeries() );
 }
 
 
 void uiAreaSeries::setLowerSeries( uiLineSeries* series )
 {
     lowerseries_ = series;
-    qareaseries_->setLowerSeries( series->getQLineSeries() );
 }
 
 
 bool uiAreaSeries::pointsVisible() const
 {
-    return qareaseries_->pointsVisible();
+    return pointsvisible_;
 }
 
 
 void uiAreaSeries::setPointsVisible( bool yn )
 {
-    qareaseries_->setPointsVisible( yn );
+    pointsvisible_ = yn;
 }
 
 
 bool uiAreaSeries::linesVisible() const
 {
-    return borderStyle().type_ != OD::LineStyle::None;
+    return borderstyle_.type_ != OD::LineStyle::None;
 }
 
 
 void uiAreaSeries::setLinesVisible( bool yn )
 {
     if ( yn && !linesVisible() )
-    {
-	OD::LineStyle ls = borderStyle();
-	ls.type_ = savedlinetype_;
-	setBorderStyle( ls );
-    }
+	borderstyle_.type_ = savedlinetype_;
     else if ( !yn && linesVisible() )
     {
-	OD::LineStyle ls = borderStyle();
-	savedlinetype_ = ls.type_;
-	ls.type_ = OD::LineStyle::None;
-	setBorderStyle( ls );
+	savedlinetype_ = borderstyle_.type_;
+	borderstyle_.type_ = OD::LineStyle::None;
     }
 }
 
 
 void uiAreaSeries::initCallBacks()
-{}
-
-
-QAreaSeries* uiAreaSeries::getQAreaSeries()
 {
-    return qareaseries_;
 }
