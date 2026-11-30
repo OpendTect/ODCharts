@@ -10,20 +10,84 @@ ________________________________________________________________________
 #include "uichart.h"
 #include "uichartaxes.h"
 #include "uichartseries.h"
+#include "chartutils.h"
+#include "i_jkqtchart.h"
 #include "uistring.h"
+
+#include "jkqtplotter/jkqtpbaseplotter.h"
+#include "jkqtplotter/jkqtpdatastorage.h"
+
+
+static JKQTPKeyPosition getKeyPosition( OD::Edge edge )
+{
+    if ( edge == OD::Edge::Bottom )
+	return JKQTPKeyOutsideBottomCenter;
+    if ( edge == OD::Edge::Left )
+	return JKQTPKeyOutsideLeftCenter;
+    if ( edge == OD::Edge::Right )
+	return JKQTPKeyOutsideRightCenter;
+
+    return JKQTPKeyOutsideTopCenter;
+}
 
 
 uiChart::uiChart()
     : plotAreaChanged(this)
     , needsRedraw(this)
+    , datastore_(*new JKQTPDatastore)
 {
 }
 
 
 uiChart::~uiChart()
 {
-    deepErase( axes_ );
     detachAllNotifiers();
+    delete msghandler_;
+    deepErase( axes_ );
+    delete &datastore_;
+}
+
+
+void uiChart::attachPlotter( JKQTBasePlotter& plotter )
+{
+    detachPlotter();
+    plotter_ = &plotter;
+    plotter_->useExternalDatastore( &datastore_ );
+    msghandler_ = new i_chartMsgHandler( this, plotter_ );
+    applySettings();
+}
+
+
+void uiChart::detachPlotter()
+{
+    deleteAndNullPtr( msghandler_ );
+    plotter_ = nullptr;
+}
+
+
+void uiChart::applySettings()
+{
+    if ( !plotter_ )
+	return;
+
+    plotter_->setEmittingPlotSignalsEnabled( false );
+    BufferString label( title_ );
+    if ( titlebold_ && !label.isEmpty() )
+	label.set( "\\textbf{" ).add( title_ ).add( "}" );
+
+    plotter_->setPlotLabel( QString(label.buf()) );
+    plotter_->setShowKey( legendvisible_ );
+    plotter_->setKeyPosition( getKeyPosition(legendpos_) );
+    plotter_->setPlotBorder( margins_.left(), margins_.right(),
+			     margins_.top(), margins_.bottom() );
+    QColor qcol( Qt::transparent );
+    if ( bgcolor_ != OD::Color::NoColor() )
+	toQColor( qcol, bgcolor_ );
+
+    plotter_->setBackgroundColor( qcol );
+    plotter_->setExportBackgroundColor( qcol );
+    plotter_->setEmittingPlotSignalsEnabled( true );
+    plotter_->redrawPlot();
 }
 
 
@@ -55,12 +119,14 @@ OD::Color uiChart::backgroundColor() const
 void uiChart::displayLegend( bool yn )
 {
     legendvisible_ = yn;
+    applySettings();
 }
 
 
 void uiChart::setLegendPos( OD::Edge edge )
 {
     legendpos_ = edge;
+    applySettings();
 }
 
 
@@ -98,7 +164,13 @@ int uiChart::numAxes( OD::Orientation orient ) const
 
 Geom::RectF uiChart::plotArea() const
 {
-    return plotarea_;
+    if ( !plotter_ )
+	return plotarea_;
+
+    const float left = plotter_->getInternalPlotBorderLeft();
+    const float top = plotter_->getInternalPlotBorderTop();
+    return Geom::RectF( left, top, left + plotter_->getPlotWidth(),
+			top + plotter_->getPlotHeight() );
 }
 
 
@@ -155,6 +227,7 @@ void uiChart::setAcceptHoverEvents( bool )
 void uiChart::setBackgroundColor( const OD::Color& col )
 {
     bgcolor_ = col;
+    applySettings();
 }
 
 
@@ -166,25 +239,32 @@ void uiChart::setPlotArea( const Geom::RectF& rect )
 
 void uiChart::setMargins( int left, int top, int right, int bottom )
 {
-    margins_ = Geom::RectI( left, top, right, bottom );
+    const Geom::RectI margins( left, top, right, bottom );
+    if ( margins == margins_ )
+	return;
+
+    margins_ = margins;
+    applySettings();
 }
 
 
 void uiChart::setTitle( const char* title )
 {
     title_ = title;
+    applySettings();
 }
 
 
 void uiChart::setTitle( const uiString& title )
 {
-    title_ = title.getString();
+    setTitle( title.getString().buf() );
 }
 
 
 void uiChart::setTitleBold( bool yn )
 {
     titlebold_ = yn;
+    applySettings();
 }
 
 
@@ -197,4 +277,6 @@ BufferString uiChart::title() const
 void uiChart::axisRangeChgCB( CallBacker* )
 {
     needsRedraw.trigger();
+    if ( plotter_ )
+	plotter_->redrawPlot();
 }
