@@ -19,7 +19,10 @@ ________________________________________________________________________
 #include "uistring.h"
 
 class uiCallout;
+class uiChart;
 class uiChartAxis;
+class JKQTPDatastore;
+class JKQTPXYGraph;
 
 
 mExpClass(uiCharts) uiChartSeries : public CallBacker
@@ -39,9 +42,20 @@ public:
 protected:
 				uiChartSeries();
 
+    virtual void		attachTo(uiChart*)		{}
+    virtual void		detach()			{}
+    virtual void		attachGraph()			{}
+    virtual void		detachGraph()			{}
+    virtual void		applyName()			{}
+    virtual void		applyVisibility()		{}
+    void			styleChanged();
+
     BufferString		name_;
     bool			visible_ = true;
     ObjectSet<uiChartAxis>	axes_;
+    uiChart*			chart_ = nullptr;
+
+    friend class		uiChart;
 };
 
 
@@ -82,8 +96,24 @@ protected:
     void		showCallout(CallBacker*);
     void		hideCallout(CallBacker*);
 
-    TypeSet<float>	xs_;
-    TypeSet<float>	ys_;
+    void		attachTo(uiChart*) override;
+    void		detach() override;
+    void		attachGraph() override;
+    void		detachGraph() override;
+    void		applyName() override;
+    void		applyVisibility() override;
+    virtual void	applyStyle();
+    virtual JKQTPXYGraph*	createGraph() const = 0;
+    JKQTPDatastore&	store();
+    const JKQTPDatastore&	store() const;
+    void		moveColumns(JKQTPDatastore& from,JKQTPDatastore& to);
+    void		copyPointsFrom(const uiXYChartSeries&);
+    void		dataChanged();
+
+    JKQTPDatastore&	ownstore_;
+    size_t		xcol_ = 0;
+    size_t		ycol_ = 0;
+    JKQTPXYGraph*	graph_ = nullptr;
     uiCallout*		callout_ = nullptr;
     BufferString	callouttxt_;
     int			nrdecx_ = 2;
@@ -111,6 +141,11 @@ public:
     void		copyPoints(const uiLineSeries&);
 
 protected:
+    JKQTPXYGraph*	createGraph() const override;
+    void		applyStyle() override;
+    void		applyLineStyle();
+    void		applyPointStyle();
+
     OD::LineStyle		linestyle_;
     bool			pointsvisible_ = false;
     OD::LineStyle::Type		savedlinetype_ = OD::LineStyle::Solid;
@@ -139,6 +174,10 @@ public:
     void		copyPoints(const uiScatterSeries&);
 
 protected:
+    JKQTPXYGraph*	createGraph() const override;
+    void		applyStyle() override;
+    void		applyMarkerStyle();
+
     MarkerShape		shape_ = Circle;
     OD::Color		color_ = OD::Color::Black();
     OD::Color		bordercolor_ = OD::Color::Black();

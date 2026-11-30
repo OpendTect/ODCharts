@@ -10,7 +10,30 @@ ________________________________________________________________________
 #include "uichartseries.h"
 
 #include "uicallout.h"
+#include "uichart.h"
 #include "uichartaxes.h"
+#include "chartutils.h"
+
+#include "jkqtplotter/jkqtpbaseplotter.h"
+#include "jkqtplotter/jkqtpdatastorage.h"
+#include "jkqtplotter/graphs/jkqtplines.h"
+#include "jkqtplotter/graphs/jkqtpscatter.h"
+
+
+static QString toJKQTText( const char* txt )
+{
+    const QString special( "\\{}_$%&#" );
+    QString res;
+    for ( const QChar& ch : QString(txt) )
+    {
+	if ( special.contains(ch) )
+	    res.append( '\\' );
+
+	res.append( ch );
+    }
+
+    return res;
+}
 
 
 uiChartSeries::uiChartSeries()
@@ -32,7 +55,12 @@ void uiChartSeries::attachAxis( uiChartAxis* axis )
 
 void uiChartSeries::setName( const char* nm )
 {
+    if ( name_ == nm )
+	return;
+
     name_ = nm;
+    applyName();
+    styleChanged();
 }
 
 
@@ -50,7 +78,19 @@ bool uiChartSeries::isVisible() const
 
 void uiChartSeries::setVisible( bool yn )
 {
+    if ( visible_ == yn )
+	return;
+
     visible_ = yn;
+    applyVisibility();
+    styleChanged();
+}
+
+
+void uiChartSeries::styleChanged()
+{
+    if ( chart_ )
+	chart_->seriesStyleChanged();
 }
 
 
@@ -62,15 +102,137 @@ uiXYChartSeries::uiXYChartSeries()
     , doubleClicked(this)
     , hoverOn(this)
     , hoverOff(this)
+    , ownstore_(*new JKQTPDatastore)
     , callouttxt_("X: %1\nY:%2")
 {
+    xcol_ = ownstore_.addColumn( 0, "x" );
+    ycol_ = ownstore_.addColumn( 0, "y" );
 }
 
 
 uiXYChartSeries::~uiXYChartSeries()
 {
     detachAllNotifiers();
+    if ( chart_ )
+	chart_->removeSeries( this );
+
     delete callout_;
+    delete &ownstore_;
+}
+
+
+JKQTPDatastore& uiXYChartSeries::store()
+{
+    return chart_ ? chart_->datastore_ : ownstore_;
+}
+
+
+const JKQTPDatastore& uiXYChartSeries::store() const
+{
+    return chart_ ? chart_->datastore_ : ownstore_;
+}
+
+
+void uiXYChartSeries::moveColumns( JKQTPDatastore& from, JKQTPDatastore& to )
+{
+    const size_t nrrows = from.getRows( xcol_ );
+    const size_t newxcol = to.addCopiedColumn( from.getColumnPointer(xcol_),
+					       nrrows, "x" );
+    const size_t newycol = to.addCopiedColumn( from.getColumnPointer(ycol_),
+					       nrrows, "y" );
+    from.deleteColumn( xcol_ );
+    from.deleteColumn( ycol_ );
+    xcol_ = newxcol;
+    ycol_ = newycol;
+}
+
+
+void uiXYChartSeries::attachTo( uiChart* chart )
+{
+    detach();
+    if ( !chart )
+	return;
+
+    moveColumns( ownstore_, chart->datastore_ );
+    chart_ = chart;
+    graph_ = createGraph();
+    graph_->setXColumn( xcol_ );
+    graph_->setYColumn( ycol_ );
+    applyStyle();
+    attachGraph();
+    chart_->seriesDataChanged();
+}
+
+
+void uiXYChartSeries::detach()
+{
+    if ( !chart_ )
+	return;
+
+    detachGraph();
+    deleteAndNullPtr( graph_ );
+    moveColumns( chart_->datastore_, ownstore_ );
+    chart_ = nullptr;
+}
+
+
+void uiXYChartSeries::attachGraph()
+{
+    if ( !graph_ || !chart_ || !chart_->plotter_ )
+	return;
+
+    chart_->plotter_->addGraph( graph_ );
+}
+
+
+void uiXYChartSeries::detachGraph()
+{
+    if ( !graph_ || !chart_ || !chart_->plotter_ )
+	return;
+
+    chart_->plotter_->deleteGraph( graph_, false );
+    graph_->setParent( sCast(JKQTBasePlotter*,nullptr) );
+}
+
+
+void uiXYChartSeries::applyStyle()
+{
+    applyName();
+    applyVisibility();
+}
+
+
+void uiXYChartSeries::applyName()
+{
+    if ( graph_ )
+	graph_->setTitle( toJKQTText(name_.buf()) );
+}
+
+
+void uiXYChartSeries::applyVisibility()
+{
+    if ( graph_ )
+	graph_->setVisible( visible_ );
+}
+
+
+void uiXYChartSeries::dataChanged()
+{
+    if ( chart_ )
+	chart_->seriesDataChanged();
+}
+
+
+void uiXYChartSeries::copyPointsFrom( const uiXYChartSeries& other )
+{
+    const JKQTPDatastore& otherstore = other.store();
+    const size_t nrrows = otherstore.getRows( other.xcol_ );
+    JKQTPDatastore& ds = store();
+    ds.setColumnCopiedData( xcol_, otherstore.getColumnPointer(other.xcol_),
+			    nrrows );
+    ds.setColumnCopiedData( ycol_, otherstore.getColumnPointer(other.ycol_),
+			    nrrows );
+    dataChanged();
 }
 
 
@@ -83,8 +245,10 @@ void uiXYChartSeries::initCallBacks()
 
 void uiXYChartSeries::clear()
 {
-    xs_.erase();
-    ys_.erase();
+    JKQTPDatastore& ds = store();
+    ds.resizeColumn( xcol_, 0 );
+    ds.resizeColumn( ycol_, 0 );
+    dataChanged();
 }
 
 
@@ -99,42 +263,56 @@ void uiXYChartSeries::append( float x, float y )
     if ( mIsUdf(x) || mIsUdf(y) )
 	return;
 
-    xs_ += x;
-    ys_ += y;
+    store().appendToColumns( xcol_, ycol_, sCast(double,x), sCast(double,y) );
+    dataChanged();
 }
 
 
 void uiXYChartSeries::append( int num, float* xarr, float* yarr )
 {
+    JKQTPDatastore& ds = store();
     for ( int idx=0; idx<num; idx++ )
-	append( xarr[idx], yarr[idx] );
+    {
+	if ( mIsUdf(xarr[idx]) || mIsUdf(yarr[idx]) )
+	    continue;
+
+	ds.appendToColumns( xcol_, ycol_, sCast(double,xarr[idx]),
+			    sCast(double,yarr[idx]) );
+    }
+
+    dataChanged();
 }
 
 
 float uiXYChartSeries::x( int idx ) const
 {
-    return validIdx(idx) ? xs_[idx] : mUdf(float);
+    return validIdx(idx) ? sCast(float,store().get(xcol_,idx)) : mUdf(float);
 }
 
 
 float uiXYChartSeries::y( int idx ) const
 {
-    return validIdx(idx) ? ys_[idx] : mUdf(float);
+    return validIdx(idx) ? sCast(float,store().get(ycol_,idx)) : mUdf(float);
 }
 
 
 void uiXYChartSeries::replace( int sz, const float* xarr, const float* yarr,
 			       float xshift, float yshift )
 {
-    clear();
+    TypeSet<double> xvals, yvals;
     for ( int idx=0; idx<sz; idx++ )
     {
 	if ( mIsUdf(xarr[idx]) || mIsUdf(yarr[idx]) )
 	    continue;
 
-	xs_ += xarr[idx] + xshift;
-	ys_ += yarr[idx] + yshift;
+	xvals += xarr[idx] + xshift;
+	yvals += yarr[idx] + yshift;
     }
+
+    JKQTPDatastore& ds = store();
+    ds.setColumnCopiedData( xcol_, xvals.arr(), xvals.size() );
+    ds.setColumnCopiedData( ycol_, yvals.arr(), yvals.size() );
+    dataChanged();
 }
 
 
@@ -143,9 +321,11 @@ bool uiXYChartSeries::replace_x( int sz, const float* xarr, float xshift )
     if ( sz != size() )
 	return false;
 
+    JKQTPDatastore& ds = store();
     for ( int idx=0; idx<sz; idx++ )
-	xs_[idx] = xarr[idx] + xshift;
+	ds.set( xcol_, idx, xarr[idx] + xshift );
 
+    dataChanged();
     return true;
 }
 
@@ -155,22 +335,25 @@ bool uiXYChartSeries::replace_y( int sz, const float* yarr, float yshift )
     if ( sz != size() )
 	return false;
 
+    JKQTPDatastore& ds = store();
     for ( int idx=0; idx<sz; idx++ )
-	ys_[idx] = yarr[idx] + yshift;
+	ds.set( ycol_, idx, yarr[idx] + yshift );
 
+    dataChanged();
     return true;
 }
 
 
 void uiXYChartSeries::setAll_Y( float newy )
 {
-    ys_.setAll( newy );
+    store().setAll( ycol_, newy );
+    dataChanged();
 }
 
 
 int uiXYChartSeries::size() const
 {
-    return xs_.size();
+    return sCast(int,store().getRows(xcol_));
 }
 
 
@@ -250,9 +433,60 @@ uiLineSeries::~uiLineSeries()
 }
 
 
+JKQTPXYGraph* uiLineSeries::createGraph() const
+{
+    return new JKQTPXYLineGraph;
+}
+
+
+void uiLineSeries::applyStyle()
+{
+    uiXYChartSeries::applyStyle();
+    applyLineStyle();
+    applyPointStyle();
+}
+
+
+void uiLineSeries::applyLineStyle()
+{
+    mDynamicCastGet(JKQTPXYLineGraph*,linegraph,graph_)
+    if ( !linegraph )
+	return;
+
+    QColor qcol;
+    toQColor( qcol, linestyle_.color_, true );
+    linegraph->setLineColor( qcol );
+    linegraph->setLineWidth( linestyle_.width_ );
+    linegraph->setLineStyle( sCast(Qt::PenStyle,linestyle_.type_) );
+    linegraph->setDrawLine( lineVisible() );
+}
+
+
+void uiLineSeries::applyPointStyle()
+{
+    mDynamicCastGet(JKQTPXYLineGraph*,linegraph,graph_)
+    if ( !linegraph )
+	return;
+
+    QColor qcol;
+    toQColor( qcol, linestyle_.color_, true );
+    const JKQTPGraphSymbols symbol = pointsvisible_ ? JKQTPFilledCircle
+						    : JKQTPNoSymbol;
+    linegraph->setSymbolType( symbol );
+    linegraph->setSymbolColor( qcol );
+    linegraph->setSymbolFillColor( qcol );
+}
+
+
 void uiLineSeries::setLineStyle( const OD::LineStyle& ls, bool )
 {
+    if ( linestyle_ == ls )
+	return;
+
     linestyle_ = ls;
+    applyLineStyle();
+    applyPointStyle();
+    styleChanged();
 }
 
 
@@ -264,8 +498,7 @@ OD::LineStyle uiLineSeries::lineStyle() const
 
 void uiLineSeries::copyPoints( const uiLineSeries& other )
 {
-    xs_ = other.xs_;
-    ys_ = other.ys_;
+    copyPointsFrom( other );
 }
 
 
@@ -277,7 +510,12 @@ bool uiLineSeries::pointsVisible() const
 
 void uiLineSeries::setPointsVisible( bool yn )
 {
+    if ( pointsvisible_ == yn )
+	return;
+
     pointsvisible_ = yn;
+    applyPointStyle();
+    styleChanged();
 }
 
 
@@ -289,13 +527,19 @@ bool uiLineSeries::lineVisible() const
 
 void uiLineSeries::setLineVisible( bool yn )
 {
-    if ( yn && !lineVisible() )
+    if ( lineVisible() == yn )
+	return;
+
+    if ( yn )
 	linestyle_.type_ = savedlinetype_;
-    else if ( !yn && lineVisible() )
+    else
     {
 	savedlinetype_ = linestyle_.type_;
 	linestyle_.type_ = OD::LineStyle::None;
     }
+
+    applyLineStyle();
+    styleChanged();
 }
 
 
@@ -307,6 +551,37 @@ uiScatterSeries::uiScatterSeries()
 
 uiScatterSeries::~uiScatterSeries()
 {
+}
+
+
+JKQTPXYGraph* uiScatterSeries::createGraph() const
+{
+    return new JKQTPXYScatterGraph;
+}
+
+
+void uiScatterSeries::applyStyle()
+{
+    uiXYChartSeries::applyStyle();
+    applyMarkerStyle();
+}
+
+
+void uiScatterSeries::applyMarkerStyle()
+{
+    mDynamicCastGet(JKQTPXYScatterGraph*,scattergraph,graph_)
+    if ( !scattergraph )
+	return;
+
+    QColor qfillcol, qbordercol;
+    toQColor( qfillcol, color_, true );
+    toQColor( qbordercol, bordercolor_ );
+    const JKQTPGraphSymbols symbol = shape_==Square ? JKQTPFilledRect
+						    : JKQTPFilledCircle;
+    scattergraph->setSymbolType( symbol );
+    scattergraph->setSymbolSize( markersize_ );
+    scattergraph->setSymbolColor( qbordercol );
+    scattergraph->setSymbolFillColor( qfillcol );
 }
 
 
@@ -336,32 +611,51 @@ float uiScatterSeries::markerSize() const
 
 void uiScatterSeries::setShape( MarkerShape shp )
 {
+    if ( shape_ == shp )
+	return;
+
     shape_ = shp;
+    applyMarkerStyle();
+    styleChanged();
 }
 
 
 void uiScatterSeries::setColor( OD::Color color )
 {
+    if ( color_ == color )
+	return;
+
     color_ = color;
+    applyMarkerStyle();
+    styleChanged();
 }
 
 
 void uiScatterSeries::setBorderColor( OD::Color color )
 {
+    if ( bordercolor_ == color )
+	return;
+
     bordercolor_ = color;
+    applyMarkerStyle();
+    styleChanged();
 }
 
 
 void uiScatterSeries::setMarkerSize( float size )
 {
+    if ( mIsEqual(markersize_,size,mDefEpsF) )
+	return;
+
     markersize_ = size;
+    applyMarkerStyle();
+    styleChanged();
 }
 
 
 void uiScatterSeries::copyPoints( const uiScatterSeries& other )
 {
-    xs_ = other.xs_;
-    ys_ = other.ys_;
+    copyPointsFrom( other );
 }
 
 
