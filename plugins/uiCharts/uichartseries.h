@@ -41,7 +41,8 @@ public:
     virtual void		initCallBacks() = 0;
 
 protected:
-				uiChartSeries();
+				uiChartSeries(bool graphatbottom=false);
+				//<! At the bottom: drawn below the other graphs
 
     virtual void		attachTo(uiChart*);
     virtual void		detach();
@@ -60,6 +61,7 @@ protected:
 
     BufferString		name_;
     bool			visible_ = true;
+    const bool			graphatbottom_;
     ObjectSet<uiChartAxis>	axes_;
     uiChart*			chart_ = nullptr;
 
@@ -128,6 +130,9 @@ protected:
     int			nrdecy_ = 2;
     bool		pointlabelsvisible_ = false;
     BufferString	pointlabelsformat_;
+
+    friend class	uiAreaSeries;
+    friend class	ODChartFillx;
 };
 
 
@@ -197,6 +202,7 @@ mExpClass(uiCharts) uiAreaSeries : public uiChartSeries
 {
 public:
 			uiAreaSeries(uiLineSeries*, uiLineSeries* lwr=nullptr);
+			//<! Takes ownership of the line series
 			~uiAreaSeries();
 
     void		setBorderStyle(const OD::LineStyle&,
@@ -220,10 +226,17 @@ public:
     void		initCallBacks() override;
 
 protected:
-    uiLineSeries*		upperseries_ = nullptr;
-    uiLineSeries*		lowerseries_ = nullptr;
-    OD::LineStyle		borderstyle_;
+    JKQTPPlotElement*	graph() override;
+    void		makeGraph() override;
+    void		clearGraph() override;
+    void		applyStyle() override;
+    void		applyVisibility() override;
+    void		applyAxes() override;
+    void		applyColor();
+    void		applyColumns();
+
+    uiLineSeries*		upperseries_;
+    uiLineSeries*		lowerseries_;
+    JKQTPXYGraph*		graph_ = nullptr;
     OD::Color			color_ = OD::Color::NoColor();
-    bool			pointsvisible_ = false;
-    OD::LineStyle::Type		savedlinetype_ = OD::LineStyle::Solid;
 };
