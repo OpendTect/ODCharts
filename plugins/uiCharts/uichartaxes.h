@@ -15,6 +15,9 @@ ________________________________________________________________________
 #include "odcommonenums.h"
 #include "uistring.h"
 
+class uiChart;
+class JKQTPCoordinateAxis;
+
 
 mExpClass(uiCharts) uiChartAxis : public CallBacker
 {
@@ -74,10 +77,26 @@ public:
 protected:
 			uiChartAxis(AxisType);
 
-    void		setOrientation(OD::Orientation);
+    void		setEdge(OD::Edge);
+    void		attachTo(uiChart&,JKQTPCoordinateAxis&,int axisref);
+    void		detach();
+    void		applySettings();
+    virtual void	applyScale();
+    virtual void	applyRange();
+    virtual void	applyTicks();
+    virtual void	applyLabelFormat()		{}
+    void		applyTitle();
+    void		applyDrawMode();
+    void		applyLine();
+    void		applyGrid();
+    void		requestRedraw();
 
     AxisType		type_;
+    OD::Edge		edge_ = OD::Edge::Bottom;
     OD::Orientation	orientation_ = OD::Horizontal;
+    uiChart*		chart_ = nullptr;
+    JKQTPCoordinateAxis*	jkaxis_ = nullptr;
+    int			axisref_ = -1;
     uiString		title_;
     OD::Color		titlecolor_ = OD::Color::Black();
     OD::LineStyle	linestyle_;
@@ -86,7 +105,7 @@ protected:
     bool		linevisible_ = true;
     bool		labelsvisible_ = true;
     bool		gridvisible_ = true;
-    bool		minorgridvisible_ = false;
+    bool		minorgridvisible_ = true;
     Interval<float>	range_;
     bool		reversed_ = false;
     int			tickcount_ = 5;
@@ -95,6 +114,7 @@ protected:
     float		tickanchor_ = mUdf(float);
 
     friend class	uiChart;
+    friend class	uiChartSeries;
 };
 
 
@@ -120,6 +140,10 @@ public:
     void		applyNiceNumbers();
 
 protected:
+    void		applyRange() override;
+    void		applyTicks() override;
+    void		applyLabelFormat() override;
+
     Interval<float>	axislimits_;
     BufferString	labelformat_;
     TickType		ticktype_ = TicksFixed;
@@ -138,6 +162,9 @@ public:
     void		setBase(float);
 
 protected:
+    void		applyScale() override;
+    void		applyLabelFormat() override;
+
     BufferString	labelformat_;
     float		base_ = 10.f;
 };
