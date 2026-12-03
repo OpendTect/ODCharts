@@ -83,6 +83,7 @@ protected:
     void		applySettings();
     virtual void	applyScale();
     virtual void	applyRange();
+    void		applyRangeFixed();
     virtual void	applyTicks();
     virtual void	applyLabelFormat()		{}
     void		applyTitle();

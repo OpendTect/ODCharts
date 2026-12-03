@@ -400,8 +400,17 @@ void uiChartAxis::applyRange()
 
     Interval<float> rg( range_ );
     rg.sort();
+    jkaxis_->setRangeFixed( false );
     jkaxis_->setInverted( reversed_ );
     jkaxis_->setRange( rg.start_, rg.stop_ );
+    applyRangeFixed();
+}
+
+
+void uiChartAxis::applyRangeFixed()
+{
+    if ( jkaxis_ && chart_ )
+	jkaxis_->setRangeFixed( chart_->isRangeFixed(orientation_) );
 }
 
 
