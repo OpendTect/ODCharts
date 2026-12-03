@@ -9,15 +9,71 @@ ________________________________________________________________________
 
 #include "uichartseries.h"
 
-#include "uicallout.h"
 #include "uichart.h"
 #include "uichartaxes.h"
 #include "chartutils.h"
 
+#include "jkqtcommon/jkqtpstringtools.h"
 #include "jkqtplotter/jkqtpbaseplotter.h"
 #include "jkqtplotter/jkqtpdatastorage.h"
 #include "jkqtplotter/graphs/jkqtplines.h"
 #include "jkqtplotter/graphs/jkqtpscatter.h"
+
+
+template <class T>
+class ODCalloutGraph : public T
+{
+public:
+
+ODCalloutGraph( const uiXYChartSeries& series )
+    : series_(series)
+{}
+
+
+double hitTest( const QPointF& pos, QPointF* closestpos, QString* label,
+		JKQTPPlotElement::HitTestMode mode ) const override
+{
+    const JKQTBasePlotter* plotter = this->getParent();
+    if ( !series_.calloutsEnabled() || !plotter )
+	return JKQTP_NAN;
+
+    const JKQTPCoordinateAxis* mainx = plotter->getXAxis();
+    const JKQTPCoordinateAxis* mainy = plotter->getYAxis();
+    const JKQTPCoordinateAxis* ownx = this->getXAxis();
+    const JKQTPCoordinateAxis* owny = this->getYAxis();
+    if ( !ownx || !owny )
+	return JKQTP_NAN;
+
+    const QPointF ownpos( ownx->p2x(mainx->x2p(pos.x())),
+			  owny->p2x(mainy->x2p(pos.y())) );
+    QPointF ownclosest;
+    const double dist = T::hitTest( ownpos, &ownclosest, label, mode );
+    if ( closestpos )
+	*closestpos = QPointF( mainx->p2x(ownx->x2p(ownclosest.x())),
+			       mainy->p2x(owny->x2p(ownclosest.y())) );
+
+    return dist;
+}
+
+
+QString formatHitTestDefaultLabel( double x, double y, int,
+				   const JKQTPDatastore* ) const override
+{
+    BufferStringSet lines;
+    lines.unCat( series_.getCalloutText(x,y) );
+    const QString newline = QString( "}\\\\\\textcolor{%1}{" )
+	.arg( jkqtp_QColor2String(this->getKeyLabelColor()) );
+    QString label;
+    for ( const auto* line : lines )
+	label.append( newline ).append( toJKQTText(line->buf()) );
+
+    return label;
+}
+
+protected:
+
+    const uiXYChartSeries&	series_;
+};
 
 
 uiChartSeries::uiChartSeries()
@@ -217,7 +273,6 @@ uiXYChartSeries::~uiXYChartSeries()
     if ( chart_ )
 	chart_->removeSeries( this );
 
-    delete callout_;
     delete &ownstore_;
 }
 
@@ -278,6 +333,16 @@ void uiXYChartSeries::clearGraph()
 }
 
 
+void uiXYChartSeries::applyName()
+{
+    if ( !graph_ )
+	return;
+
+    const BufferString title = name_.isEmpty() ? calloutTitle() : name_;
+    graph_->setTitle( toJKQTText(title.buf()) );
+}
+
+
 void uiXYChartSeries::dataChanged()
 {
     if ( chart_ )
@@ -300,8 +365,12 @@ void uiXYChartSeries::copyPointsFrom( const uiXYChartSeries& other )
 
 void uiXYChartSeries::initCallBacks()
 {
-    mAttachCB( this->hoverOn, uiXYChartSeries::showCallout );
-    mAttachCB( this->hoverOff, uiXYChartSeries::hideCallout );
+    if ( calloutsenabled_ )
+	return;
+
+    calloutsenabled_ = true;
+    applyName();
+    styleChanged();
 }
 
 
@@ -427,9 +496,64 @@ bool uiXYChartSeries::isEmpty() const
 
 void uiXYChartSeries::setCalloutTxt( const char* txt, int nrdecx, int nrdecy )
 {
+    if ( callouttxt_ == txt && nrdecx_ == nrdecx && nrdecy_ == nrdecy )
+	return;
+
     callouttxt_ = txt;
     nrdecx_ = nrdecx;
     nrdecy_ = nrdecy;
+    applyName();
+    styleChanged();
+}
+
+
+bool uiXYChartSeries::calloutsEnabled() const
+{
+    return calloutsenabled_;
+}
+
+
+BufferString uiXYChartSeries::calloutTitle() const
+{
+    BufferStringSet lines;
+    lines.unCat( callouttxt_ );
+    if ( !calloutsenabled_ || lines.size() < 2 )
+	return BufferString::empty();
+
+    const BufferString& firstline = lines.get( 0 );
+    if ( firstline.find("%1") || firstline.find("%2") )
+	return BufferString::empty();
+
+    return firstline;
+}
+
+
+BufferString uiXYChartSeries::getCalloutText( double x, double y ) const
+{
+    uiString txt = tr(callouttxt_);
+    if ( callouttxt_.find("%1") && callouttxt_.find("%2") )
+    {
+	const uiString xtxt = toUiString( x, 0, 'f', nrdecx_ );
+	const uiString ytxt = toUiString( y, 0, 'f', nrdecy_ );
+	txt.arg( xtxt ).arg( ytxt );
+    }
+    else if ( callouttxt_.find("%1") )
+    {
+	const uiString xtxt = toUiString( x, 0, 'f', nrdecx_ );
+	txt.arg( xtxt );
+    }
+    else if ( callouttxt_.find("%2") )
+    {
+	const uiString ytxt = toUiString( y, 0, 'f', nrdecy_ );
+	txt.arg( ytxt );
+    }
+
+    BufferStringSet lines;
+    lines.unCat( txt.getString() );
+    if ( name_.isEmpty() && !calloutTitle().isEmpty() )
+	lines.removeSingle( 0 );
+
+    return lines.cat();
 }
 
 
@@ -442,45 +566,6 @@ void uiXYChartSeries::setPointLabelsVisible( bool yn )
 void uiXYChartSeries::setPointLabelsFormat( const char* fmt )
 {
     pointlabelsformat_ = fmt;
-}
-
-
-void uiXYChartSeries::showCallout( CallBacker* cb )
-{
-    if ( !callout_ )
-	callout_ = new uiCallout( this );
-
-    mCBCapsuleUnpack(const Geom::PointF&,pos,cb);
-    if ( callouttxt_.find("%1") && callouttxt_.find("%2") )
-    {
-	const uiString xtxt = toUiString( pos.x_, 0, 'f', nrdecx_ );
-	const uiString ytxt = toUiString( pos.y_, 0, 'f', nrdecy_ );
-	callout_->setText( tr(callouttxt_).arg( xtxt ).arg( ytxt ) );
-    }
-    else if ( callouttxt_.find("%1") )
-    {
-	const uiString xtxt = toUiString( pos.x_, 0, 'f', nrdecx_ );
-	callout_->setText( tr(callouttxt_).arg( xtxt ) );
-    }
-    else if ( callouttxt_.find("%2") )
-    {
-	const uiString ytxt = toUiString( pos.y_, 0, 'f', nrdecy_ );
-	callout_->setText( tr(callouttxt_).arg( ytxt ) );
-    }
-    else
-	callout_->setText( tr(callouttxt_) );
-
-    callout_->setAnchor( pos, this );
-    callout_->setZValue( 11 );
-    callout_->update();
-    callout_->show();
-}
-
-
-void uiXYChartSeries::hideCallout( CallBacker* )
-{
-    if ( callout_ )
-	callout_->hide();
 }
 
 
@@ -497,7 +582,7 @@ uiLineSeries::~uiLineSeries()
 
 JKQTPXYGraph* uiLineSeries::createGraph() const
 {
-    auto* graph = new JKQTPXYLineGraph;
+    auto* graph = new ODCalloutGraph<JKQTPXYLineGraph>( *this );
     graph->setUseNonvisibleLineCompression( true );
     return graph;
 }
@@ -620,7 +705,7 @@ uiScatterSeries::~uiScatterSeries()
 
 JKQTPXYGraph* uiScatterSeries::createGraph() const
 {
-    return new JKQTPXYScatterGraph;
+    return new ODCalloutGraph<JKQTPXYScatterGraph>( *this );
 }
 
 
