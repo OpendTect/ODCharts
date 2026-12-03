@@ -69,7 +69,8 @@ uiChart::~uiChart()
 {
     detachAllNotifiers();
     redrawtimer_.stop();
-    for ( auto* series : series_ )
+    const ObjectSet<uiChartSeries> allseries( series_ );
+    for ( auto* series : allseries )
 	series->detach();
 
     for ( auto* axis : axes_ )
@@ -467,7 +468,8 @@ void uiChart::removeAllAxes( OD::Orientation orient, uiChartSeries* series )
 
 void uiChart::removeAllSeries()
 {
-    for ( auto* series : series_ )
+    const ObjectSet<uiChartSeries> allseries( series_ );
+    for ( auto* series : allseries )
 	series->detach();
 
     series_.erase();
