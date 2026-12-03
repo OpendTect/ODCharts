@@ -9,10 +9,37 @@ ________________________________________________________________________
 
 #include "uichartaxes.h"
 
+#include "chartutils.h"
+#include "uichart.h"
+
+#include "jkqtplotter/jkqtpbaseplotter.h"
+#include "jkqtplotter/jkqtpcoordinateaxes.h"
+
+#include <QApplication>
+
+static const OD::Color cGridColor( 226, 226, 226 );
+
+
+static void applyPrintfFormat( JKQTPCoordinateAxis& jkaxis, const char* fmt )
+{
+    BufferString format( fmt );
+    if ( format.isEmpty() )
+    {
+	jkaxis.setTickLabelType( JKQTPCALTdefault );
+	return;
+    }
+
+    format.replace( "%d", "%.0f" );
+    jkaxis.setTickLabelType( JKQTPCALTprintf );
+    jkaxis.setTickPrintfFormat( QString(format.buf()) );
+}
+
 
 uiChartAxis::uiChartAxis( AxisType type )
     : rangeChanged(this)
     , type_(type)
+    , gridstyle_(OD::LineStyle::Solid,1,cGridColor)
+    , minorgridstyle_(OD::LineStyle::Dash,1,cGridColor)
     , range_(0.f,1.f)
 {
 }
@@ -20,12 +47,15 @@ uiChartAxis::uiChartAxis( AxisType type )
 
 uiChartAxis::~uiChartAxis()
 {
+    detachAllNotifiers();
+    if ( chart_ )
+	chart_->removeAxis( this );
 }
 
 
 void uiChartAxis::setTitleText( const char* title )
 {
-    title_ = toUiString( title );
+    setTitle( toUiString(title) );
 }
 
 
@@ -37,7 +67,12 @@ BufferString uiChartAxis::titleText() const
 
 void uiChartAxis::setTitle( const uiString& uistr )
 {
+    if ( title_ == uistr )
+	return;
+
     title_ = uistr;
+    requestRedraw();
+    applyTitle();
 }
 
 
@@ -49,25 +84,45 @@ uiString uiChartAxis::title() const
 
 void uiChartAxis::setTitleColor( OD::Color col )
 {
+    if ( titlecolor_ == col )
+	return;
+
     titlecolor_ = col;
+    requestRedraw();
+    applyTitle();
 }
 
 
 void uiChartAxis::setLineStyle( const OD::LineStyle& ls, bool )
 {
+    if ( linestyle_ == ls )
+	return;
+
     linestyle_ = ls;
+    requestRedraw();
+    applyLine();
 }
 
 
 void uiChartAxis::setGridStyle( const OD::LineStyle& ls, bool )
 {
+    if ( gridstyle_ == ls )
+	return;
+
     gridstyle_ = ls;
+    requestRedraw();
+    applyGrid();
 }
 
 
 void uiChartAxis::setMinorGridStyle( const OD::LineStyle& ls, bool )
 {
+    if ( minorgridstyle_ == ls )
+	return;
+
     minorgridstyle_ = ls;
+    requestRedraw();
+    applyGrid();
 }
 
 
@@ -97,7 +152,12 @@ bool uiChartAxis::lineVisible() const
 
 void uiChartAxis::setLineVisible( bool yn )
 {
+    if ( linevisible_ == yn )
+	return;
+
     linevisible_ = yn;
+    requestRedraw();
+    applyDrawMode();
 }
 
 
@@ -109,7 +169,12 @@ bool uiChartAxis::labelsVisible() const
 
 void uiChartAxis::setLabelsVisible( bool yn )
 {
+    if ( labelsvisible_ == yn )
+	return;
+
     labelsvisible_ = yn;
+    requestRedraw();
+    applyDrawMode();
 }
 
 
@@ -121,7 +186,12 @@ bool uiChartAxis::gridVisible() const
 
 void uiChartAxis::setGridLineVisible( bool yn )
 {
+    if ( gridvisible_ == yn )
+	return;
+
     gridvisible_ = yn;
+    requestRedraw();
+    applyGrid();
 }
 
 
@@ -133,7 +203,12 @@ bool uiChartAxis::minorGridVisible() const
 
 void uiChartAxis::setMinorGridLineVisible( bool yn )
 {
+    if ( minorgridvisible_ == yn )
+	return;
+
     minorgridvisible_ = yn;
+    requestRedraw();
+    applyGrid();
 }
 
 
@@ -143,9 +218,11 @@ OD::Orientation uiChartAxis::orientation() const
 }
 
 
-void uiChartAxis::setOrientation( OD::Orientation orient )
+void uiChartAxis::setEdge( OD::Edge edge )
 {
-    orientation_ = orient;
+    edge_ = edge;
+    const bool isvertical = edge==OD::Edge::Left || edge==OD::Edge::Right;
+    orientation_ = isvertical ? OD::Vertical : OD::Horizontal;
 }
 
 
@@ -166,7 +243,17 @@ void uiChartAxis::setRange( const Interval<float>& range )
 
 void uiChartAxis::setRange( float min, float max )
 {
+    if ( mIsUdf(min) || mIsUdf(max) )
+	return;
+
+    if ( mIsEqual(range_.start_,min,mDefEpsF) &&
+	 mIsEqual(range_.stop_,max,mDefEpsF) )
+	return;
+
     range_.set( min, max );
+    requestRedraw();
+    applyRange();
+    applyTicks();
     Interval<float> rg( range() );
     rg.sort();
     rangeChanged.trigger( rg );
@@ -175,7 +262,12 @@ void uiChartAxis::setRange( float min, float max )
 
 void uiChartAxis::setReverse( bool yn )
 {
+    if ( reversed_ == yn )
+	return;
+
     reversed_ = yn;
+    requestRedraw();
+    applyRange();
 }
 
 
@@ -196,7 +288,12 @@ bool uiChartAxis::reversed() const
 
 void uiChartAxis::setMinorTickCount( int count )
 {
+    if ( minortickcount_ == count )
+	return;
+
     minortickcount_ = count;
+    requestRedraw();
+    applyTicks();
 }
 
 
@@ -208,7 +305,12 @@ int uiChartAxis::getMinorTickCount() const
 
 void uiChartAxis::setTickCount( int count )
 {
+    if ( tickcount_ == count )
+	return;
+
     tickcount_ = count;
+    requestRedraw();
+    applyTicks();
 }
 
 
@@ -220,8 +322,14 @@ int uiChartAxis::getTickCount() const
 
 void uiChartAxis::setDynamicTicks( float step, float anchor )
 {
+    if ( mIsEqual(tickinterval_,step,mDefEpsF) &&
+	 mIsEqual(tickanchor_,anchor,mDefEpsF) )
+	return;
+
     tickinterval_ = step;
     tickanchor_ = anchor;
+    requestRedraw();
+    applyTicks();
 }
 
 
@@ -243,6 +351,168 @@ uiChartAxis::AxisType uiChartAxis::type() const
 }
 
 
+void uiChartAxis::attachTo( uiChart& chart, JKQTPCoordinateAxis& jkaxis,
+			    int axisref )
+{
+    chart_ = &chart;
+    jkaxis_ = &jkaxis;
+    axisref_ = axisref;
+    requestRedraw();
+    applySettings();
+}
+
+
+void uiChartAxis::detach()
+{
+    requestRedraw();
+    if ( jkaxis_ )
+    {
+	jkaxis_->setDrawMode0( JKQTPCADMnone );
+	jkaxis_->setDrawMode1( JKQTPCADMnone );
+	jkaxis_->setDrawMode2( JKQTPCADMnone );
+	jkaxis_->setDrawGrid( false );
+	jkaxis_->setDrawMinorGrid( false );
+    }
+
+    jkaxis_ = nullptr;
+    axisref_ = -1;
+}
+
+
+void uiChartAxis::applySettings()
+{
+    applyScale();
+    applyRange();
+    applyTicks();
+    applyLabelFormat();
+    applyTitle();
+    applyDrawMode();
+    applyLine();
+    applyGrid();
+}
+
+
+void uiChartAxis::applyScale()
+{
+    if ( jkaxis_ )
+	jkaxis_->setLogAxis( false );
+}
+
+
+void uiChartAxis::applyRange()
+{
+    if ( !jkaxis_ )
+	return;
+
+    Interval<float> rg( range_ );
+    rg.sort();
+    jkaxis_->setInverted( reversed_ );
+    jkaxis_->setRange( rg.start_, rg.stop_ );
+}
+
+
+void uiChartAxis::applyTicks()
+{
+    if ( !jkaxis_ )
+	return;
+
+    Interval<float> rg( range_ );
+    rg.sort();
+    const bool userticks =
+	!mIsUdf(tickinterval_) && tickinterval_ > 0.f &&
+	rg.width() <= 100.f*tickinterval_;
+    jkaxis_->setAutoAxisSpacing( !userticks );
+    if ( userticks )
+	jkaxis_->setUserTickSpacing( tickinterval_ );
+    else
+	jkaxis_->setMinTicks( mMAX(tickcount_,1) );
+
+    jkaxis_->setMinorTicks( mMAX(minortickcount_,0) );
+}
+
+
+void uiChartAxis::applyTitle()
+{
+    if ( !jkaxis_ )
+	return;
+
+    QColor qcol;
+    toQColor( qcol, titlecolor_ );
+    QString label = toJKQTText( title_.getString().buf() );
+    if ( !label.isEmpty() )
+	label = QString( "\\textbf{%1}" ).arg( label );
+
+    const double fontsize = QApplication::font().pointSizeF();
+    jkaxis_->setAxisLabel( label );
+    jkaxis_->setLabelColor( qcol );
+    jkaxis_->setLabelFontSize( fontsize );
+    jkaxis_->setTickLabelFontSize( fontsize );
+}
+
+
+void uiChartAxis::applyDrawMode()
+{
+    if ( !jkaxis_ )
+	return;
+
+    JKQTPCADrawMode mode( JKQTPCADMAxisLabel );
+    if ( linevisible_ )
+    {
+	mode |= JKQTPCADMLine;
+	mode |= JKQTPCADMTicks;
+    }
+
+    if ( labelsvisible_ )
+	mode |= JKQTPCADMTickLabels;
+
+    const bool atstart = edge_==OD::Edge::Bottom || edge_==OD::Edge::Left;
+    jkaxis_->setDrawMode0( JKQTPCADMnone );
+    jkaxis_->setDrawMode1( atstart ? mode : JKQTPCADrawMode(JKQTPCADMnone) );
+    jkaxis_->setDrawMode2( atstart ? JKQTPCADrawMode(JKQTPCADMnone) : mode );
+}
+
+
+void uiChartAxis::applyLine()
+{
+    if ( !jkaxis_ )
+	return;
+
+    QColor qcol;
+    toQColor( qcol, linestyle_.color_, true );
+    jkaxis_->setAxisColor( qcol );
+    jkaxis_->setLineWidth( toLineWidth(linestyle_.width_) );
+}
+
+
+void uiChartAxis::applyGrid()
+{
+    if ( !jkaxis_ )
+	return;
+
+    QColor qcol;
+    toQColor( qcol, gridstyle_.color_, true );
+    jkaxis_->setDrawGrid( gridvisible_ &&
+			  gridstyle_.type_!=OD::LineStyle::None );
+    jkaxis_->setGridColor( qcol );
+    jkaxis_->setGridWidth( toLineWidth(gridstyle_.width_) );
+    jkaxis_->setGridStyle( sCast(Qt::PenStyle,gridstyle_.type_) );
+
+    toQColor( qcol, minorgridstyle_.color_, true );
+    jkaxis_->setDrawMinorGrid( minorgridvisible_ &&
+			       minorgridstyle_.type_!=OD::LineStyle::None );
+    jkaxis_->setMinorGridColor( qcol );
+    jkaxis_->setMinorGridWidth( toLineWidth(minorgridstyle_.width_) );
+    jkaxis_->setMinorGridStyle( sCast(Qt::PenStyle,minorgridstyle_.type_) );
+}
+
+
+void uiChartAxis::requestRedraw()
+{
+    if ( chart_ )
+	chart_->requestRedraw();
+}
+
+
 // uiValueAxis
 uiValueAxis::uiValueAxis()
     : uiChartAxis(Value)
@@ -253,12 +523,18 @@ uiValueAxis::uiValueAxis()
 
 uiValueAxis::~uiValueAxis()
 {
+    detachAllNotifiers();
 }
 
 
 void uiValueAxis::setLabelFormat( const char* format )
 {
+    if ( labelformat_ == format )
+	return;
+
     labelformat_ = format;
+    requestRedraw();
+    applyLabelFormat();
 }
 
 
@@ -270,14 +546,32 @@ BufferString uiValueAxis::labelFormat() const
 
 void uiValueAxis::setTickType( TickType type )
 {
+    if ( ticktype_ == type )
+	return;
+
     ticktype_ = type;
+    requestRedraw();
+    applyTicks();
 }
 
 
 void uiValueAxis::setTickInterval( float intv )
 {
+    if ( ticktype_ == TicksDynamic &&
+	 mIsEqual(tickinterval_,intv,mDefEpsF) )
+	return;
+
     tickinterval_ = intv;
     ticktype_ = TicksDynamic;
+    requestRedraw();
+    applyTicks();
+}
+
+
+void uiValueAxis::setDynamicTicks( float step, float anchor )
+{
+    tickanchor_ = anchor;
+    setTickInterval( step );
 }
 
 
@@ -289,7 +583,10 @@ void uiValueAxis::setAxisLimits( const Interval<float>& range, bool include )
 	axislimits_ = range;
 
     setTickCount( 5 );
-    setRange( axislimits_ );
+    applyRange();
+    Interval<float> rg( axislimits_ );
+    rg.sort();
+    setRange( rg.start_, rg.stop_ );
 }
 
 
@@ -334,6 +631,48 @@ void uiValueAxis::applyNiceNumbers()
 }
 
 
+void uiValueAxis::applyRange()
+{
+    if ( !jkaxis_ )
+	return;
+
+    if ( axislimits_.isUdf() )
+	jkaxis_->setNoAbsoluteRange();
+    else
+    {
+	Interval<float> limits( axislimits_ );
+	limits.sort();
+	jkaxis_->setAbsoluteRange( limits.start_, limits.stop_ );
+    }
+
+    uiChartAxis::applyRange();
+}
+
+
+void uiValueAxis::applyTicks()
+{
+    Interval<float> rg( range_ );
+    rg.sort();
+    if ( !jkaxis_ || ticktype_ != TicksFixed || tickcount_ < 2 ||
+	 mIsZero(rg.width(),mDefEpsF) )
+    {
+	uiChartAxis::applyTicks();
+	return;
+    }
+
+    jkaxis_->setAutoAxisSpacing( false );
+    jkaxis_->setUserTickSpacing( rg.width() / (tickcount_-1) );
+    jkaxis_->setMinorTicks( mMAX(minortickcount_,0) );
+}
+
+
+void uiValueAxis::applyLabelFormat()
+{
+    if ( jkaxis_ )
+	applyPrintfFormat( *jkaxis_, labelformat_ );
+}
+
+
 // uiLogValueAxis
 uiLogValueAxis::uiLogValueAxis()
     : uiChartAxis(LogValue)
@@ -343,22 +682,50 @@ uiLogValueAxis::uiLogValueAxis()
 
 uiLogValueAxis::~uiLogValueAxis()
 {
+    detachAllNotifiers();
 }
 
 
 void uiLogValueAxis::setBase( float baseval )
 {
+    if ( mIsEqual(base_,baseval,mDefEpsF) )
+	return;
+
     base_ = baseval;
+    requestRedraw();
+    applyScale();
 }
 
 
 void uiLogValueAxis::setLabelFormat( const char* format )
 {
+    if ( labelformat_ == format )
+	return;
+
     labelformat_ = format;
+    requestRedraw();
+    applyLabelFormat();
 }
 
 
 BufferString uiLogValueAxis::labelFormat() const
 {
     return labelformat_;
+}
+
+
+void uiLogValueAxis::applyScale()
+{
+    if ( !jkaxis_ )
+	return;
+
+    jkaxis_->setLogAxis( true );
+    jkaxis_->setLogAxisBase( base_ );
+}
+
+
+void uiLogValueAxis::applyLabelFormat()
+{
+    if ( jkaxis_ )
+	applyPrintfFormat( *jkaxis_, labelformat_ );
 }

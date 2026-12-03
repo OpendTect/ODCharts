@@ -9,9 +9,12 @@ ________________________________________________________________________
 
 #include "chartutils.h"
 
+#include "uimain.h"
+
 #include <QBrush>
 #include <QColor>
 #include <QPen>
+#include <QString>
 
 void toQColor( QColor& qcol, const OD::Color& col, bool usetransp )
 {
@@ -46,6 +49,13 @@ OD::LineStyle fromQPen( const QPen& qpen )
 }
 
 
+double toLineWidth( int pixels )
+{
+    const int dpi = uiMain::getMinDPI();
+    return dpi > 0 ? pixels * 72. / dpi : pixels;
+}
+
+
 OD::Edge fromSide( uiRect::Side side )
 {
     if ( side==uiRect::Top )
@@ -56,4 +66,21 @@ OD::Edge fromSide( uiRect::Side side )
 	return OD::Edge::Left;
 
     return OD::Edge::Right;
+}
+
+
+QString toJKQTText( const char* txt )
+{
+    static const QString special( "\\{}_$%&#" );
+    const QString qtxt( txt );
+    QString res;
+    for ( const QChar& ch : qtxt )
+    {
+	if ( special.contains(ch) )
+	    res.append( '\\' );
+
+	res.append( ch );
+    }
+
+    return res;
 }
