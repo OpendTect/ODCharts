@@ -53,6 +53,6 @@ protected:
     bool		valid_;
 
     OD::LineStyle	linestyle_;
-    uiLineSeries*	series_ = nullptr;
+    uiMarkerLineSeries*	series_ = nullptr;
     uiChartLabel*	label_ = nullptr;
 };
