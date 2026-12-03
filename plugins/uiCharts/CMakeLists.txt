@@ -10,7 +10,6 @@ set( CMAKE_FOLDER "OpendTect Pro" )
 set( OD_IS_PLUGIN yes )
 set( OD_USEQT Widgets )
 set( OD_MODULE_SOURCES
-	uicallout.cc
 	uichartfillx.cc
 	uichartlabel.cc
 	uichartspi.cc

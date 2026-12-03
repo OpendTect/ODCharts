@@ -18,7 +18,6 @@ ________________________________________________________________________
 #include "typeset.h"
 #include "uistring.h"
 
-class uiCallout;
 class uiChart;
 class uiChartAxis;
 class JKQTBasePlotter;
@@ -87,6 +86,9 @@ public:
     bool		isEmpty() const;
     bool		validIdx(int) const;
     void		setCalloutTxt(const char*,int nrdecx=2,int nrdecy=2);
+    bool		calloutsEnabled() const;
+    BufferString	getCalloutText(double x,double y) const;
+			//<! Value lines of the callout, one per line
 
     void		setPointLabelsVisible(bool yn);
     void		setPointLabelsFormat(const char* fmt);
@@ -102,13 +104,13 @@ public:
 protected:
 			uiXYChartSeries();
 
-    void		showCallout(CallBacker*);
-    void		hideCallout(CallBacker*);
+    BufferString	calloutTitle() const;
 
     void		attachTo(uiChart*) override;
     JKQTPPlotElement*	graph() override;
     void		makeGraph() override;
     void		clearGraph() override;
+    void		applyName() override;
     virtual JKQTPXYGraph*	createGraph() const = 0;
     JKQTPDatastore&	store();
     const JKQTPDatastore&	store() const;
@@ -120,7 +122,7 @@ protected:
     size_t		xcol_ = 0;
     size_t		ycol_ = 0;
     JKQTPXYGraph*	graph_ = nullptr;
-    uiCallout*		callout_ = nullptr;
+    bool		calloutsenabled_ = false;
     BufferString	callouttxt_;
     int			nrdecx_ = 2;
     int			nrdecy_ = 2;
