@@ -28,6 +28,8 @@ i_chartMsgHandler( uiChart* chart, JKQTBasePlotter* plotter )
 {
     connect( plotter_, &JKQTBasePlotter::plotScalingRecalculated,
 	     this, &i_chartMsgHandler::plotScalingRecalculated );
+    connect( plotter_, &JKQTBasePlotter::zoomChangedLocally,
+	     this, &i_chartMsgHandler::zoomChangedLocally );
 }
 
 public:
@@ -45,6 +47,12 @@ private slots:
 void plotScalingRecalculated()
 {
     chart_->plotAreaChanged.trigger();
+}
+
+
+void zoomChangedLocally( double, double, double, double, JKQTBasePlotter* )
+{
+    chart_->zoomChangedInPlot();
 }
 
 };

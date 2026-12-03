@@ -16,6 +16,7 @@ ________________________________________________________________________
 #include "uistring.h"
 
 #include "jkqtplotter/jkqtpbaseplotter.h"
+#include "jkqtplotter/jkqtpcoordinateaxes.h"
 #include "jkqtplotter/jkqtpdatastorage.h"
 #include "jkqtplotter/jkqtplotter.h"
 
@@ -563,6 +564,35 @@ void uiChart::setTitleBold( bool yn )
 BufferString uiChart::title() const
 {
     return title_;
+}
+
+
+void uiChart::setRangeFixed( bool hor, bool ver )
+{
+    if ( hor == fixedhor_ && ver == fixedver_ )
+	return;
+
+    fixedhor_ = hor;
+    fixedver_ = ver;
+    for ( auto* axis : axes_ )
+	axis->applyRangeFixed();
+}
+
+
+bool uiChart::isRangeFixed( OD::Orientation orient ) const
+{
+    return orient == OD::Horizontal ? fixedhor_ : fixedver_;
+}
+
+
+void uiChart::zoomChangedInPlot()
+{
+    for ( auto* axis : axes_ )
+    {
+	if ( axis->jkaxis_ )
+	    axis->setRange( sCast(float,axis->jkaxis_->getMin()),
+			    sCast(float,axis->jkaxis_->getMax()) );
+    }
 }
 
 
