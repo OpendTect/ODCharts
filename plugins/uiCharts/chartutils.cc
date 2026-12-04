@@ -12,6 +12,7 @@ ________________________________________________________________________
 #include <QBrush>
 #include <QColor>
 #include <QPen>
+#include <QString>
 
 void toQColor( QColor& qcol, const OD::Color& col, bool usetransp )
 {
@@ -56,4 +57,20 @@ OD::Edge fromSide( uiRect::Side side )
 	return OD::Edge::Left;
 
     return OD::Edge::Right;
+}
+
+
+QString toJKQTText( const char* txt )
+{
+    const QString special( "\\{}_$%&#" );
+    QString res;
+    for ( const QChar& ch : QString(txt) )
+    {
+	if ( special.contains(ch) )
+	    res.append( '\\' );
+
+	res.append( ch );
+    }
+
+    return res;
 }

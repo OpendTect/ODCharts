@@ -24,12 +24,21 @@ public:
 ODChartView( uiChartView& hndle, uiParent* p, const char* nm )
     : uiObjBodyImpl<uiChartView,JKQTPlotter>(hndle,p,nm)
 {
+    setToolbarEnabled( false );
+    setMousePositionShown( false );
+    setContextMenuMode( jkqtpcmmNoContextMenu );
+    clearAllRegisteredMouseDragActions();
+    clearAllMouseWheelActions();
+    registerMouseDragAction( Qt::MiddleButton, Qt::NoModifier,
+			     jkqtpmdaPanPlotOnMove );
+    setMouseMoveActionAsToolTip( true );
 }
 
 
 ~ODChartView()
 {
 }
+
 
     Qt::MouseButton		lastmousebut_ = Qt::NoButton;
     Qt::KeyboardModifiers	lastkeymod_ = Qt::NoModifier;
@@ -56,6 +65,10 @@ void ODChartView::mouseReleaseEvent( QMouseEvent* ev )
     lastmousebut_ = ev->button();
     lastkeymod_ = ev->modifiers();
     handle_.mouseRelease.trigger( Geom::PointF(ev->pos().x(), ev->pos().y()) );
+    if ( ev->button() == Qt::RightButton &&
+	 handle_.zoomStyle() != uiChartView::NoZoom )
+	zoomOut();
+
     JKQTPlotter::mouseReleaseEvent( ev );
 }
 
@@ -105,6 +118,8 @@ void uiChartView::setChart( uiChart* chart )
     uichart_ = chart;
     if ( uichart_ )
 	uichart_->attachPlotter( *odchartview_ );
+
+    applyZoomStyle();
 }
 
 
@@ -131,8 +146,34 @@ void uiChartView::setMinimumSize( int w, int h )
 }
 
 
-void uiChartView::setZoomStyle( ZoomStyle )
+void uiChartView::setZoomStyle( ZoomStyle style )
 {
+    if ( zoomstyle_ == style )
+	return;
+
+    zoomstyle_ = style;
+    applyZoomStyle();
+}
+
+
+uiChartView::ZoomStyle uiChartView::zoomStyle() const
+{
+    return zoomstyle_;
+}
+
+
+void uiChartView::applyZoomStyle()
+{
+    if ( zoomstyle_ == NoZoom )
+	odchartview_->deregisterMouseDragAction( Qt::LeftButton,
+						 Qt::NoModifier );
+    else
+	odchartview_->registerMouseDragAction( Qt::LeftButton, Qt::NoModifier,
+					       jkqtpmdaZoomByRectangle );
+
+    if ( uichart_ )
+	uichart_->setRangeFixed( zoomstyle_ == VerticalZoom,
+				 zoomstyle_ == HorizontalZoom );
 }
 
 

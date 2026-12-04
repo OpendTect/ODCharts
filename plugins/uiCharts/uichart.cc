@@ -12,9 +12,11 @@ ________________________________________________________________________
 #include "uichartseries.h"
 #include "chartutils.h"
 #include "i_jkqtchart.h"
+#include "timer.h"
 #include "uistring.h"
 
 #include "jkqtplotter/jkqtpbaseplotter.h"
+#include "jkqtplotter/jkqtpcoordinateaxes.h"
 #include "jkqtplotter/jkqtpdatastorage.h"
 #include "jkqtplotter/jkqtplotter.h"
 
@@ -36,21 +38,32 @@ uiChart::uiChart()
     : plotAreaChanged(this)
     , needsRedraw(this)
     , datastore_(*new JKQTPDatastore)
+    , redrawtimer_(*new Timer("Chart redraw"))
 {
+    mAttachCB( redrawtimer_.tick, uiChart::redrawTimerCB );
 }
 
 
 uiChart::~uiChart()
 {
     detachAllNotifiers();
-    for ( auto* series : series_ )
+    redrawtimer_.stop();
+    const ObjectSet<uiChartSeries> allseries( series_ );
+    for ( auto* series : allseries )
 	series->detach();
+
+    for ( auto* axis : axes_ )
+	axis->detach();
 
     delete msghandler_;
     if ( plotter_ )
 	plotter_->useInternalDatastore();
 
+    if ( plotwidget_ && redrawpending_ )
+	plotwidget_->setPlotUpdateEnabled( true );
+
     deepErase( axes_ );
+    delete &redrawtimer_;
     delete &datastore_;
 }
 
@@ -60,14 +73,18 @@ void uiChart::attachPlotter( JKQTPlotter& plotwidget )
     detachPlotter();
     plotwidget_ = &plotwidget;
     plotter_ = plotwidget.getPlotter();
-    JKQTPlotterUpdateGuard guard( plotwidget_ );
+    requestRedraw();
     plotter_->useExternalDatastore( &datastore_ );
     msghandler_ = new i_chartMsgHandler( this, plotter_ );
+    for ( auto* axis : axes_ )
+	attachAxisToPlotter( *axis );
+
     for ( auto* series : series_ )
 	series->attachGraph();
 
     applySettings();
-    plotter_->zoomToFit();
+    if ( axes_.isEmpty() )
+	plotter_->zoomToFit();
 }
 
 
@@ -76,12 +93,117 @@ void uiChart::detachPlotter()
     for ( auto* series : series_ )
 	series->detachGraph();
 
+    for ( auto* axis : axes_ )
+	axis->detach();
+
     deleteAndNullPtr( msghandler_ );
     if ( plotter_ )
 	plotter_->useInternalDatastore();
 
+    redrawtimer_.stop();
+    if ( plotwidget_ && redrawpending_ )
+	plotwidget_->setPlotUpdateEnabled( true );
+
+    redrawpending_ = false;
     plotter_ = nullptr;
     plotwidget_ = nullptr;
+}
+
+
+void uiChart::requestRedraw()
+{
+    if ( !plotwidget_ || redrawpending_ )
+	return;
+
+    redrawpending_ = true;
+    plotwidget_->setPlotUpdateEnabled( false );
+    redrawtimer_.start( 0, true );
+}
+
+
+void uiChart::redrawTimerCB( CallBacker* )
+{
+    redrawpending_ = false;
+    if ( !plotwidget_ )
+	return;
+
+    plotwidget_->setPlotUpdateEnabled( true );
+    plotwidget_->redrawPlot();
+}
+
+
+void uiChart::attachAxisToPlotter( uiChartAxis& axis )
+{
+    if ( !plotter_ )
+	return;
+
+    const bool ishor = axis.orientation() == OD::Horizontal;
+    int ref = JKQTPPrimaryAxis;
+    while ( isAxisRefUsed(axis.orientation(),ref) )
+	ref++;
+
+    JKQTPCoordinateAxisRef axisref = sCast(JKQTPCoordinateAxisRef,ref);
+    const bool isprimary = axisref == JKQTPPrimaryAxis;
+    JKQTPCoordinateAxis* jkaxis = nullptr;
+    if ( ishor )
+    {
+	if ( !isprimary && !plotter_->hasXAxis(axisref) )
+	{
+	    auto* newaxis = new JKQTPHorizontalAxis( plotter_ );
+	    axisref = plotter_->addSecondaryXAxis( newaxis );
+	}
+
+	jkaxis = plotter_->getXAxis( axisref );
+    }
+    else
+    {
+	if ( !isprimary && !plotter_->hasYAxis(axisref) )
+	{
+	    auto* newaxis = new JKQTPVerticalAxis( plotter_ );
+	    axisref = plotter_->addSecondaryYAxis( newaxis );
+	}
+
+	jkaxis = plotter_->getYAxis( axisref );
+    }
+
+    ref = sCast(int,axisref);
+
+    if ( jkaxis )
+	axis.attachTo( *this, *jkaxis, ref );
+}
+
+
+bool uiChart::isAxisRefUsed( OD::Orientation orient, int ref ) const
+{
+    for ( const auto* axis : axes_ )
+    {
+	if ( axis->orientation()==orient && axis->axisref_==ref )
+	    return true;
+    }
+
+    return false;
+}
+
+
+void uiChart::getJKAxes( const uiChartSeries* series,
+			 JKQTPCoordinateAxis*& xaxis,
+			 JKQTPCoordinateAxis*& yaxis ) const
+{
+    xaxis = plotter_ ? plotter_->getXAxis() : nullptr;
+    yaxis = plotter_ ? plotter_->getYAxis() : nullptr;
+    if ( !series )
+	return;
+
+    for ( const auto* axis : series->axes_ )
+    {
+	if ( !axis->jkaxis_ )
+	    continue;
+
+	if ( axis->orientation() == OD::Horizontal )
+	    xaxis = axis->jkaxis_;
+	else
+	    yaxis = axis->jkaxis_;
+    }
 }
 
 
@@ -90,16 +212,16 @@ void uiChart::seriesDataChanged()
     if ( !plotter_ )
 	return;
 
-    plotter_->zoomToFit();
-    plotter_->redrawPlot();
+    requestRedraw();
+    if ( axes_.isEmpty() )
+	plotter_->zoomToFit();
 }
 
 
 void uiChart::seriesStyleChanged()
 {
     needsRedraw.trigger();
-    if ( plotter_ )
-	plotter_->redrawPlot();
+    requestRedraw();
 }
 
 
@@ -118,6 +240,7 @@ void uiChart::applyTitle()
     if ( !plotter_ )
 	return;
 
+    requestRedraw();
     BufferString label( title_ );
     if ( titlebold_ && !label.isEmpty() )
 	label.set( "\\textbf{" ).add( title_ ).add( "}" );
@@ -131,8 +254,8 @@ void uiChart::applyLegend()
     if ( !plotter_ )
 	return;
 
+    requestRedraw();
     plotter_->setShowKey( legendvisible_ );
-    plotter_->redrawPlot();
 }
 
 
@@ -141,8 +264,8 @@ void uiChart::applyLegendPos()
     if ( !plotter_ )
 	return;
 
+    requestRedraw();
     plotter_->setKeyPosition( getKeyPosition(legendpos_) );
-    plotter_->redrawPlot();
 }
 
 
@@ -151,6 +274,7 @@ void uiChart::applyMargins()
     if ( !plotter_ )
 	return;
 
+    requestRedraw();
     plotter_->setPlotBorder( margins_.left(), margins_.right(),
 			     margins_.top(), margins_.bottom() );
 }
@@ -165,6 +289,7 @@ void uiChart::applyBackground()
     if ( bgcolor_ != OD::Color::NoColor() )
 	toQColor( qcol, bgcolor_ );
 
+    requestRedraw();
     plotter_->setExportBackgroundColor( qcol );
     plotter_->setBackgroundColor( qcol );
 }
@@ -172,13 +297,14 @@ void uiChart::applyBackground()
 
 void uiChart::addAxis( uiChartAxis* axis, OD::Edge edge )
 {
-    if ( !axis )
+    if ( !axis || axes_.isPresent(axis) )
 	return;
 
-    const bool isvertical = edge==OD::Edge::Left || edge==OD::Edge::Right;
-    axis->setOrientation( isvertical ? OD::Vertical : OD::Horizontal );
+    requestRedraw();
+    axis->setEdge( edge );
     axes_ += axis;
     mAttachCB( axis->rangeChanged, uiChart::axisRangeChgCB );
+    attachAxisToPlotter( *axis );
 }
 
 
@@ -228,15 +354,28 @@ Geom::RectI uiChart::margins() const
 
 
 Geom::PointF uiChart::mapToPosition( const Geom::PointF& value,
-				     uiChartSeries* )
+				     uiChartSeries* series )
 {
-    return value;
+    JKQTPCoordinateAxis* xaxis = nullptr;
+    JKQTPCoordinateAxis* yaxis = nullptr;
+    getJKAxes( series, xaxis, yaxis );
+    if ( !xaxis || !yaxis )
+	return value;
+
+    return Geom::PointF( xaxis->x2p(value.x_), yaxis->x2p(value.y_) );
 }
 
 
-Geom::PointF uiChart::mapToValue( const Geom::PointF& pos, uiChartSeries* )
+Geom::PointF uiChart::mapToValue( const Geom::PointF& pos,
+				  uiChartSeries* series )
 {
-    return pos;
+    JKQTPCoordinateAxis* xaxis = nullptr;
+    JKQTPCoordinateAxis* yaxis = nullptr;
+    getJKAxes( series, xaxis, yaxis );
+    if ( !xaxis || !yaxis )
+	return pos;
+
+    return Geom::PointF( xaxis->p2x(pos.x_), yaxis->p2x(pos.y_) );
 }
 
 
@@ -283,14 +422,26 @@ uiChartAxis* uiChart::getAxis( OD::Orientation orient, int idx )
 }
 
 
-void uiChart::removeAllAxes( OD::Orientation, uiChartSeries* )
+void uiChart::removeAllAxes( OD::Orientation orient, uiChartSeries* series )
 {
+    const ObjectSet<uiChartAxis> axes( axes_ );
+    for ( auto* axis : axes )
+    {
+	if ( axis->orientation() != orient )
+	    continue;
+
+	if ( series && !series->axes_.isPresent(axis) )
+	    continue;
+
+	removeAxis( axis );
+    }
 }
 
 
 void uiChart::removeAllSeries()
 {
-    for ( auto* series : series_ )
+    const ObjectSet<uiChartSeries> allseries( series_ );
+    for ( auto* series : allseries )
 	series->detach();
 
     series_.erase();
@@ -299,10 +450,16 @@ void uiChart::removeAllSeries()
 
 void uiChart::removeAxis( uiChartAxis* axis )
 {
-    if ( !axis )
+    if ( !axis || !axes_.isPresent(axis) )
 	return;
 
     mDetachCB( axis->rangeChanged, uiChart::axisRangeChgCB );
+    requestRedraw();
+    for ( auto* series : series_ )
+	series->axes_ -= axis;
+
+    axis->detach();
+    axes_ -= axis;
 }
 
 
@@ -380,9 +537,37 @@ BufferString uiChart::title() const
 }
 
 
+void uiChart::setRangeFixed( bool hor, bool ver )
+{
+    if ( hor == fixedhor_ && ver == fixedver_ )
+	return;
+
+    fixedhor_ = hor;
+    fixedver_ = ver;
+    for ( auto* axis : axes_ )
+	axis->applyRangeFixed();
+}
+
+
+bool uiChart::isRangeFixed( OD::Orientation orient ) const
+{
+    return orient == OD::Horizontal ? fixedhor_ : fixedver_;
+}
+
+
+void uiChart::zoomChangedInPlot()
+{
+    for ( auto* axis : axes_ )
+    {
+	if ( axis->jkaxis_ )
+	    axis->setRange( sCast(float,axis->jkaxis_->getMin()),
+			    sCast(float,axis->jkaxis_->getMax()) );
+    }
+}
+
+
 void uiChart::axisRangeChgCB( CallBacker* )
 {
     needsRedraw.trigger();
-    if ( plotter_ )
-	plotter_->redrawPlot();
+    requestRedraw();
 }

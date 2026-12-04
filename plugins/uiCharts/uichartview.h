@@ -30,6 +30,7 @@ public:
     void			setBackgroundColor(const OD::Color&) override;
     void			setMinimumSize(int width,int height);
     void			setZoomStyle(ZoomStyle);
+    ZoomStyle			zoomStyle() const;
     OD::ButtonState		mouseButton() const;
     OD::ButtonState		keyModifier() const;
 
@@ -40,7 +41,9 @@ public:
 
 protected:
     ODChartView&		mkbody(uiParent*,const char*);
+    void			applyZoomStyle();
     ODChartView*		odchartview_;
 
     uiChart*			uichart_ = nullptr;
+    ZoomStyle			zoomstyle_ = NoZoom;
 };
