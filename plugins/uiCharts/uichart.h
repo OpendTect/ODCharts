@@ -21,8 +21,10 @@ class uiChartAxis;
 class uiChartSeries;
 class i_chartMsgHandler;
 class JKQTBasePlotter;
+class JKQTPCoordinateAxis;
 class JKQTPDatastore;
 class JKQTPlotter;
+class Timer;
 
 mExpClass(uiCharts) uiChart : public CallBacker
 {
@@ -73,8 +75,17 @@ protected:
     void			applySettings();
     void			seriesDataChanged();
     void			seriesStyleChanged();
+    void			requestRedraw();
+				//<! One redraw when back in the event loop
+    void			redrawTimerCB(CallBacker*);
+    void			attachAxisToPlotter(uiChartAxis&);
+    bool			isAxisRefUsed(OD::Orientation,int ref) const;
+    void			getJKAxes(const uiChartSeries*,
+					  JKQTPCoordinateAxis*& xaxis,
+					  JKQTPCoordinateAxis*& yaxis) const;
 
     friend class		uiChartView;
+    friend class		uiChartAxis;
     friend class		uiChartSeries;
     friend class		uiXYChartSeries;
 
@@ -86,6 +97,8 @@ private:
     void			applyBackground();
 
     i_chartMsgHandler*		msghandler_ = nullptr;
+    Timer&			redrawtimer_;
+    bool			redrawpending_ = false;
     BufferString		title_;
     bool			titlebold_ = false;
     OD::Color			bgcolor_ = OD::Color::White();
