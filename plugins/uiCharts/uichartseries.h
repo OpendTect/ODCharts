@@ -18,10 +18,11 @@ ________________________________________________________________________
 #include "typeset.h"
 #include "uistring.h"
 
-class uiCallout;
 class uiChart;
 class uiChartAxis;
+class JKQTBasePlotter;
 class JKQTPDatastore;
+class JKQTPPlotElement;
 class JKQTPXYGraph;
 
 
@@ -40,18 +41,27 @@ public:
     virtual void		initCallBacks() = 0;
 
 protected:
-				uiChartSeries();
+				uiChartSeries(bool graphatbottom=false);
+				//<! At the bottom: drawn below the other graphs
 
-    virtual void		attachTo(uiChart*)		{}
-    virtual void		detach()			{}
-    virtual void		attachGraph()			{}
-    virtual void		detachGraph()			{}
-    virtual void		applyName()			{}
-    virtual void		applyVisibility()		{}
+    virtual void		attachTo(uiChart*);
+    virtual void		detach();
+    virtual void		attachGraph();
+    virtual void		detachGraph();
+    virtual JKQTPPlotElement*	graph();
+    virtual void		makeGraph()			{}
+    virtual void		clearGraph()			{}
+    virtual void		applyStyle();
+    virtual void		applyName();
+    virtual void		applyVisibility();
+    virtual void		applyAxes();
     void			styleChanged();
+    JKQTBasePlotter*		plotter() const;
+    void			requestRedraw();
 
     BufferString		name_;
     bool			visible_ = true;
+    const bool			graphatbottom_;
     ObjectSet<uiChartAxis>	axes_;
     uiChart*			chart_ = nullptr;
 
@@ -78,6 +88,9 @@ public:
     bool		isEmpty() const;
     bool		validIdx(int) const;
     void		setCalloutTxt(const char*,int nrdecx=2,int nrdecy=2);
+    bool		calloutsEnabled() const;
+    BufferString	getCalloutText(double x,double y) const;
+			//<! Value lines of the callout, one per line
 
     void		setPointLabelsVisible(bool yn);
     void		setPointLabelsFormat(const char* fmt);
@@ -93,16 +106,13 @@ public:
 protected:
 			uiXYChartSeries();
 
-    void		showCallout(CallBacker*);
-    void		hideCallout(CallBacker*);
+    BufferString	calloutTitle() const;
 
     void		attachTo(uiChart*) override;
-    void		detach() override;
-    void		attachGraph() override;
-    void		detachGraph() override;
+    JKQTPPlotElement*	graph() override;
+    void		makeGraph() override;
+    void		clearGraph() override;
     void		applyName() override;
-    void		applyVisibility() override;
-    virtual void	applyStyle();
     virtual JKQTPXYGraph*	createGraph() const = 0;
     JKQTPDatastore&	store();
     const JKQTPDatastore&	store() const;
@@ -114,12 +124,15 @@ protected:
     size_t		xcol_ = 0;
     size_t		ycol_ = 0;
     JKQTPXYGraph*	graph_ = nullptr;
-    uiCallout*		callout_ = nullptr;
+    bool		calloutsenabled_ = false;
     BufferString	callouttxt_;
     int			nrdecx_ = 2;
     int			nrdecy_ = 2;
     bool		pointlabelsvisible_ = false;
     BufferString	pointlabelsformat_;
+
+    friend class	uiAreaSeries;
+    friend class	ODChartFillx;
 };
 
 
@@ -189,6 +202,7 @@ mExpClass(uiCharts) uiAreaSeries : public uiChartSeries
 {
 public:
 			uiAreaSeries(uiLineSeries*, uiLineSeries* lwr=nullptr);
+			//<! Takes ownership of the line series
 			~uiAreaSeries();
 
     void		setBorderStyle(const OD::LineStyle&,
@@ -212,10 +226,17 @@ public:
     void		initCallBacks() override;
 
 protected:
-    uiLineSeries*		upperseries_ = nullptr;
-    uiLineSeries*		lowerseries_ = nullptr;
-    OD::LineStyle		borderstyle_;
+    JKQTPPlotElement*	graph() override;
+    void		makeGraph() override;
+    void		clearGraph() override;
+    void		applyStyle() override;
+    void		applyVisibility() override;
+    void		applyAxes() override;
+    void		applyColor();
+    void		applyColumns();
+
+    uiLineSeries*		upperseries_;
+    uiLineSeries*		lowerseries_;
+    JKQTPXYGraph*		graph_ = nullptr;
     OD::Color			color_ = OD::Color::NoColor();
-    bool			pointsvisible_ = false;
-    OD::LineStyle::Type		savedlinetype_ = OD::LineStyle::Solid;
 };
