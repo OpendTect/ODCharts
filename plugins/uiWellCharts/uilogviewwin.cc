@@ -839,6 +839,7 @@ void uiLogViewWin::addLog( int idx, const MultiID& wellkey, const char* lognm )
     if ( chart->hasLogCurve(wellkey,lognm) )
 	return;
 
+    const bool haslogs = !chart->logcurves().isEmpty();
     Interval<float> rg = chart->getZAxis()->range();
     rg.sort();
     Well::LoadReqs lreqs( Well::Trck );
@@ -858,6 +859,9 @@ void uiLogViewWin::addLog( int idx, const MultiID& wellkey, const char* lognm )
 	chart->getZAxis()->setAxisLimits( logviewtbl_->primaryZRange() );
     else
 	logviewtbl_->updatePrimaryZrangeCB( nullptr );
+
+    if ( !haslogs )
+	rg = chart->getZAxis()->getAxisLimits();
 
     chart->setZRange( rg );
     needsave_ = true;

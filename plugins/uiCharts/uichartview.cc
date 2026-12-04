@@ -24,6 +24,7 @@ public:
 ODChartView( uiChartView& hndle, uiParent* p, const char* nm )
     : uiObjBodyImpl<uiChartView,JKQTPlotter>(hndle,p,nm)
 {
+    setMouseMoveActionAsToolTip( true );
 }
 
 
