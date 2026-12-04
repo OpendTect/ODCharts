@@ -20,22 +20,6 @@ ________________________________________________________________________
 #include "jkqtplotter/graphs/jkqtpscatter.h"
 
 
-static QString toJKQTText( const char* txt )
-{
-    const QString special( "\\{}_$%&#" );
-    QString res;
-    for ( const QChar& ch : QString(txt) )
-    {
-	if ( special.contains(ch) )
-	    res.append( '\\' );
-
-	res.append( ch );
-    }
-
-    return res;
-}
-
-
 uiChartSeries::uiChartSeries()
 {
 }
@@ -48,8 +32,12 @@ uiChartSeries::~uiChartSeries()
 
 void uiChartSeries::attachAxis( uiChartAxis* axis )
 {
-    if ( axis )
-	axes_.addIfNew( axis );
+    if ( !axis || axes_.isPresent(axis) )
+	return;
+
+    axes_ += axis;
+    applyAxes();
+    styleChanged();
 }
 
 
@@ -91,6 +79,119 @@ void uiChartSeries::styleChanged()
 {
     if ( chart_ )
 	chart_->seriesStyleChanged();
+}
+
+
+JKQTBasePlotter* uiChartSeries::plotter() const
+{
+    return chart_ ? chart_->plotter_ : nullptr;
+}
+
+
+void uiChartSeries::requestRedraw()
+{
+    if ( chart_ )
+	chart_->requestRedraw();
+}
+
+
+JKQTPPlotElement* uiChartSeries::graph()
+{
+    return nullptr;
+}
+
+
+void uiChartSeries::attachTo( uiChart* chart )
+{
+    detach();
+    if ( !chart )
+	return;
+
+    chart_ = chart;
+    makeGraph();
+    applyStyle();
+    attachGraph();
+}
+
+
+void uiChartSeries::detach()
+{
+    if ( !chart_ )
+	return;
+
+    detachGraph();
+    clearGraph();
+    chart_ = nullptr;
+}
+
+
+void uiChartSeries::attachGraph()
+{
+    JKQTBasePlotter* plt = plotter();
+    JKQTPPlotElement* elem = graph();
+    if ( !plt || !elem )
+	return;
+
+    requestRedraw();
+    applyAxes();
+    plt->addGraph( elem );
+}
+
+
+void uiChartSeries::detachGraph()
+{
+    JKQTBasePlotter* plt = plotter();
+    JKQTPPlotElement* elem = graph();
+    if ( !plt || !elem )
+	return;
+
+    requestRedraw();
+    plt->deleteGraph( elem, false );
+    elem->setParent( sCast(JKQTBasePlotter*,nullptr) );
+}
+
+
+void uiChartSeries::applyStyle()
+{
+    applyName();
+    applyVisibility();
+}
+
+
+void uiChartSeries::applyName()
+{
+    JKQTPPlotElement* elem = graph();
+    if ( elem )
+	elem->setTitle( toJKQTText(name_.buf()) );
+}
+
+
+void uiChartSeries::applyVisibility()
+{
+    JKQTPPlotElement* elem = graph();
+    if ( elem )
+	elem->setVisible( visible_ );
+}
+
+
+void uiChartSeries::applyAxes()
+{
+    JKQTPPlotElement* elem = graph();
+    if ( !elem )
+	return;
+
+    for ( const auto* axis : axes_ )
+    {
+	if ( axis->axisref_ < 0 )
+	    continue;
+
+	const JKQTPCoordinateAxisRef ref =
+	    sCast(JKQTPCoordinateAxisRef,axis->axisref_);
+	if ( axis->orientation() == OD::Horizontal )
+	    elem->setXAxis( ref );
+	else
+	    elem->setYAxis( ref );
+    }
 }
 
 
@@ -149,70 +250,31 @@ void uiXYChartSeries::moveColumns( JKQTPDatastore& from, JKQTPDatastore& to )
 
 void uiXYChartSeries::attachTo( uiChart* chart )
 {
-    detach();
-    if ( !chart )
-	return;
+    uiChartSeries::attachTo( chart );
+    if ( chart_ )
+	chart_->seriesDataChanged();
+}
 
-    moveColumns( ownstore_, chart->datastore_ );
-    chart_ = chart;
+
+JKQTPPlotElement* uiXYChartSeries::graph()
+{
+    return graph_;
+}
+
+
+void uiXYChartSeries::makeGraph()
+{
+    moveColumns( ownstore_, chart_->datastore_ );
     graph_ = createGraph();
     graph_->setXColumn( xcol_ );
     graph_->setYColumn( ycol_ );
-    applyStyle();
-    attachGraph();
-    chart_->seriesDataChanged();
 }
 
 
-void uiXYChartSeries::detach()
+void uiXYChartSeries::clearGraph()
 {
-    if ( !chart_ )
-	return;
-
-    detachGraph();
     deleteAndNullPtr( graph_ );
     moveColumns( chart_->datastore_, ownstore_ );
-    chart_ = nullptr;
-}
-
-
-void uiXYChartSeries::attachGraph()
-{
-    if ( !graph_ || !chart_ || !chart_->plotter_ )
-	return;
-
-    chart_->plotter_->addGraph( graph_ );
-}
-
-
-void uiXYChartSeries::detachGraph()
-{
-    if ( !graph_ || !chart_ || !chart_->plotter_ )
-	return;
-
-    chart_->plotter_->deleteGraph( graph_, false );
-    graph_->setParent( sCast(JKQTBasePlotter*,nullptr) );
-}
-
-
-void uiXYChartSeries::applyStyle()
-{
-    applyName();
-    applyVisibility();
-}
-
-
-void uiXYChartSeries::applyName()
-{
-    if ( graph_ )
-	graph_->setTitle( toJKQTText(name_.buf()) );
-}
-
-
-void uiXYChartSeries::applyVisibility()
-{
-    if ( graph_ )
-	graph_->setVisible( visible_ );
 }
 
 
@@ -321,9 +383,9 @@ bool uiXYChartSeries::replace_x( int sz, const float* xarr, float xshift )
     if ( sz != size() )
 	return false;
 
-    JKQTPDatastore& ds = store();
+    double* xvals = store().getColumnPointer( xcol_ );
     for ( int idx=0; idx<sz; idx++ )
-	ds.set( xcol_, idx, xarr[idx] + xshift );
+	xvals[idx] = xarr[idx] + xshift;
 
     dataChanged();
     return true;
@@ -335,9 +397,9 @@ bool uiXYChartSeries::replace_y( int sz, const float* yarr, float yshift )
     if ( sz != size() )
 	return false;
 
-    JKQTPDatastore& ds = store();
+    double* yvals = store().getColumnPointer( ycol_ );
     for ( int idx=0; idx<sz; idx++ )
-	ds.set( ycol_, idx, yarr[idx] + yshift );
+	yvals[idx] = yarr[idx] + yshift;
 
     dataChanged();
     return true;
@@ -435,7 +497,9 @@ uiLineSeries::~uiLineSeries()
 
 JKQTPXYGraph* uiLineSeries::createGraph() const
 {
-    return new JKQTPXYLineGraph;
+    auto* graph = new JKQTPXYLineGraph;
+    graph->setUseNonvisibleLineCompression( true );
+    return graph;
 }
 
 

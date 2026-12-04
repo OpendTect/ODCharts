@@ -21,7 +21,9 @@ ________________________________________________________________________
 class uiCallout;
 class uiChart;
 class uiChartAxis;
+class JKQTBasePlotter;
 class JKQTPDatastore;
+class JKQTPPlotElement;
 class JKQTPXYGraph;
 
 
@@ -42,13 +44,20 @@ public:
 protected:
 				uiChartSeries();
 
-    virtual void		attachTo(uiChart*)		{}
-    virtual void		detach()			{}
-    virtual void		attachGraph()			{}
-    virtual void		detachGraph()			{}
-    virtual void		applyName()			{}
-    virtual void		applyVisibility()		{}
+    virtual void		attachTo(uiChart*);
+    virtual void		detach();
+    virtual void		attachGraph();
+    virtual void		detachGraph();
+    virtual JKQTPPlotElement*	graph();
+    virtual void		makeGraph()			{}
+    virtual void		clearGraph()			{}
+    virtual void		applyStyle();
+    virtual void		applyName();
+    virtual void		applyVisibility();
+    virtual void		applyAxes();
     void			styleChanged();
+    JKQTBasePlotter*		plotter() const;
+    void			requestRedraw();
 
     BufferString		name_;
     bool			visible_ = true;
@@ -97,12 +106,9 @@ protected:
     void		hideCallout(CallBacker*);
 
     void		attachTo(uiChart*) override;
-    void		detach() override;
-    void		attachGraph() override;
-    void		detachGraph() override;
-    void		applyName() override;
-    void		applyVisibility() override;
-    virtual void	applyStyle();
+    JKQTPPlotElement*	graph() override;
+    void		makeGraph() override;
+    void		clearGraph() override;
     virtual JKQTPXYGraph*	createGraph() const = 0;
     JKQTPDatastore&	store();
     const JKQTPDatastore&	store() const;
