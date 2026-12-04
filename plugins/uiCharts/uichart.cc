@@ -16,6 +16,7 @@ ________________________________________________________________________
 
 #include "jkqtplotter/jkqtpbaseplotter.h"
 #include "jkqtplotter/jkqtpdatastorage.h"
+#include "jkqtplotter/jkqtplotter.h"
 
 
 static JKQTPKeyPosition getKeyPosition( OD::Edge edge )
@@ -42,52 +43,130 @@ uiChart::uiChart()
 uiChart::~uiChart()
 {
     detachAllNotifiers();
+    for ( auto* series : series_ )
+	series->detach();
+
     delete msghandler_;
+    if ( plotter_ )
+	plotter_->useInternalDatastore();
+
     deepErase( axes_ );
     delete &datastore_;
 }
 
 
-void uiChart::attachPlotter( JKQTBasePlotter& plotter )
+void uiChart::attachPlotter( JKQTPlotter& plotwidget )
 {
     detachPlotter();
-    plotter_ = &plotter;
+    plotwidget_ = &plotwidget;
+    plotter_ = plotwidget.getPlotter();
+    JKQTPlotterUpdateGuard guard( plotwidget_ );
     plotter_->useExternalDatastore( &datastore_ );
     msghandler_ = new i_chartMsgHandler( this, plotter_ );
+    for ( auto* series : series_ )
+	series->attachGraph();
+
     applySettings();
+    plotter_->zoomToFit();
 }
 
 
 void uiChart::detachPlotter()
 {
+    for ( auto* series : series_ )
+	series->detachGraph();
+
     deleteAndNullPtr( msghandler_ );
+    if ( plotter_ )
+	plotter_->useInternalDatastore();
+
     plotter_ = nullptr;
+    plotwidget_ = nullptr;
+}
+
+
+void uiChart::seriesDataChanged()
+{
+    if ( !plotter_ )
+	return;
+
+    plotter_->zoomToFit();
+    plotter_->redrawPlot();
+}
+
+
+void uiChart::seriesStyleChanged()
+{
+    needsRedraw.trigger();
+    if ( plotter_ )
+	plotter_->redrawPlot();
 }
 
 
 void uiChart::applySettings()
 {
+    applyTitle();
+    applyLegend();
+    applyLegendPos();
+    applyMargins();
+    applyBackground();
+}
+
+
+void uiChart::applyTitle()
+{
     if ( !plotter_ )
 	return;
 
-    plotter_->setEmittingPlotSignalsEnabled( false );
     BufferString label( title_ );
     if ( titlebold_ && !label.isEmpty() )
 	label.set( "\\textbf{" ).add( title_ ).add( "}" );
 
     plotter_->setPlotLabel( QString(label.buf()) );
+}
+
+
+void uiChart::applyLegend()
+{
+    if ( !plotter_ )
+	return;
+
     plotter_->setShowKey( legendvisible_ );
+    plotter_->redrawPlot();
+}
+
+
+void uiChart::applyLegendPos()
+{
+    if ( !plotter_ )
+	return;
+
     plotter_->setKeyPosition( getKeyPosition(legendpos_) );
+    plotter_->redrawPlot();
+}
+
+
+void uiChart::applyMargins()
+{
+    if ( !plotter_ )
+	return;
+
     plotter_->setPlotBorder( margins_.left(), margins_.right(),
 			     margins_.top(), margins_.bottom() );
+}
+
+
+void uiChart::applyBackground()
+{
+    if ( !plotter_ )
+	return;
+
     QColor qcol( Qt::transparent );
     if ( bgcolor_ != OD::Color::NoColor() )
 	toQColor( qcol, bgcolor_ );
 
-    plotter_->setBackgroundColor( qcol );
     plotter_->setExportBackgroundColor( qcol );
-    plotter_->setEmittingPlotSignalsEnabled( true );
-    plotter_->redrawPlot();
+    plotter_->setBackgroundColor( qcol );
 }
 
 
@@ -105,8 +184,14 @@ void uiChart::addAxis( uiChartAxis* axis, OD::Edge edge )
 
 void uiChart::addSeries( uiChartSeries* series )
 {
-    if ( series )
-	series_.addIfNew( series );
+    if ( !series || series_.isPresent(series) )
+	return;
+
+    if ( series->chart_ )
+	series->chart_->removeSeries( series );
+
+    series_ += series;
+    series->attachTo( this );
 }
 
 
@@ -118,15 +203,21 @@ OD::Color uiChart::backgroundColor() const
 
 void uiChart::displayLegend( bool yn )
 {
+    if ( legendvisible_ == yn )
+	return;
+
     legendvisible_ = yn;
-    applySettings();
+    applyLegend();
 }
 
 
 void uiChart::setLegendPos( OD::Edge edge )
 {
+    if ( legendpos_ == edge )
+	return;
+
     legendpos_ = edge;
-    applySettings();
+    applyLegendPos();
 }
 
 
@@ -199,6 +290,9 @@ void uiChart::removeAllAxes( OD::Orientation, uiChartSeries* )
 
 void uiChart::removeAllSeries()
 {
+    for ( auto* series : series_ )
+	series->detach();
+
     series_.erase();
 }
 
@@ -214,8 +308,11 @@ void uiChart::removeAxis( uiChartAxis* axis )
 
 void uiChart::removeSeries( uiChartSeries* series )
 {
-    if ( series )
-	series_ -= series;
+    if ( !series || !series_.isPresent(series) )
+	return;
+
+    series->detach();
+    series_ -= series;
 }
 
 
@@ -226,8 +323,11 @@ void uiChart::setAcceptHoverEvents( bool )
 
 void uiChart::setBackgroundColor( const OD::Color& col )
 {
+    if ( bgcolor_ == col )
+	return;
+
     bgcolor_ = col;
-    applySettings();
+    applyBackground();
 }
 
 
@@ -244,14 +344,17 @@ void uiChart::setMargins( int left, int top, int right, int bottom )
 	return;
 
     margins_ = margins;
-    applySettings();
+    applyMargins();
 }
 
 
 void uiChart::setTitle( const char* title )
 {
+    if ( title_ == title )
+	return;
+
     title_ = title;
-    applySettings();
+    applyTitle();
 }
 
 
@@ -263,8 +366,11 @@ void uiChart::setTitle( const uiString& title )
 
 void uiChart::setTitleBold( bool yn )
 {
+    if ( titlebold_ == yn )
+	return;
+
     titlebold_ = yn;
-    applySettings();
+    applyTitle();
 }
 
 

@@ -104,7 +104,7 @@ void uiChartView::setChart( uiChart* chart )
 
     uichart_ = chart;
     if ( uichart_ )
-	uichart_->attachPlotter( *odchartview_->getPlotter() );
+	uichart_->attachPlotter( *odchartview_ );
 }
 
 

@@ -22,6 +22,7 @@ class uiChartSeries;
 class i_chartMsgHandler;
 class JKQTBasePlotter;
 class JKQTPDatastore;
+class JKQTPlotter;
 
 mExpClass(uiCharts) uiChart : public CallBacker
 {
@@ -63,16 +64,27 @@ protected:
     ObjectSet<uiChartAxis>	axes_;
     ObjectSet<uiChartSeries>	series_;
     JKQTPDatastore&		datastore_;
+    JKQTPlotter*		plotwidget_ = nullptr;
     JKQTBasePlotter*		plotter_ = nullptr;
 
     void			axisRangeChgCB(CallBacker*);
-    void			attachPlotter(JKQTBasePlotter&);
+    void			attachPlotter(JKQTPlotter&);
     void			detachPlotter();
     void			applySettings();
+    void			seriesDataChanged();
+    void			seriesStyleChanged();
 
     friend class		uiChartView;
+    friend class		uiChartSeries;
+    friend class		uiXYChartSeries;
 
 private:
+    void			applyTitle();
+    void			applyLegend();
+    void			applyLegendPos();
+    void			applyMargins();
+    void			applyBackground();
+
     i_chartMsgHandler*		msghandler_ = nullptr;
     BufferString		title_;
     bool			titlebold_ = false;
