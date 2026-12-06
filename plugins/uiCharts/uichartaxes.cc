@@ -381,7 +381,12 @@ void uiValueAxis::setAxisLimits( const Interval<float>& range, bool include )
        axislimits_ = range;
 
     setTickCount( 5 );
+    // Setting the limits must not change the axis direction. Callers such as
+    // the log chart rely on a previously set reversal to keep depth
+    // increasing downwards.
+    const bool wasreversed = reversed();
     setRange( axislimits_ );
+    setReverse( wasreversed );
 }
 
 
