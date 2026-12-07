@@ -16,6 +16,7 @@ ________________________________________________________________________
 
 class QPen;
 class QColor;
+class QString;
 
 mGlobal(uiCharts) void			toQColor(QColor&,const OD::Color&,
 						 bool usetransp=false);
@@ -26,4 +27,10 @@ mGlobal(uiCharts) void			toQPen(QPen&,const OD::LineStyle&,
 					       bool cosmetic=true);
 mGlobal(uiCharts) OD::LineStyle		fromQPen(const QPen&);
 
+mGlobal(uiCharts) double		toLineWidth(int pixels);
+					//<! JKQt's line widths are in points
+
 mGlobal(uiCharts) OD::Edge		fromSide(uiRect::Side);
+
+mGlobal(uiCharts) QString		toJKQTText(const char* txt);
+					//<! Escapes JKQt's LaTeX characters
