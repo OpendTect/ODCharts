@@ -12,6 +12,7 @@ ________________________________________________________________________
 #include "uichart.h"
 #include "uichartaxes.h"
 #include "chartutils.h"
+#include "uimain.h"
 
 #include "jkqtcommon/jkqtpstringtools.h"
 #include "jkqtplotter/jkqtpbaseplotter.h"
@@ -629,7 +630,8 @@ void uiLineSeries::applyLineStyle()
     QColor qcol;
     toQColor( qcol, linestyle_.color_, true );
     linegraph->setLineColor( qcol );
-    linegraph->setLineWidth( toLineWidth(linestyle_.width_) );
+    linegraph->setLineWidth(
+		uiMain::getNrPointsFromPixels(linestyle_.width_) );
     linegraph->setLineStyle( sCast(Qt::PenStyle,linestyle_.type_) );
     linegraph->setDrawLine( lineVisible() );
 }
@@ -1125,7 +1127,7 @@ void uiMarkerLineSeries::applyLineStyle()
     QColor qcol;
     toQColor( qcol, linestyle_.color_, true );
     graph_->setLineColor( qcol );
-    graph_->setLineWidth( toLineWidth(linestyle_.width_) );
+    graph_->setLineWidth( uiMain::getNrPointsFromPixels(linestyle_.width_) );
     graph_->setLineStyle( sCast(Qt::PenStyle,linestyle_.type_) );
 }
 

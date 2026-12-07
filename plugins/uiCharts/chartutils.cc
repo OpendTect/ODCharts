@@ -9,8 +9,6 @@ ________________________________________________________________________
 
 #include "chartutils.h"
 
-#include "uimain.h"
-
 #include <QBrush>
 #include <QColor>
 #include <QPen>
@@ -46,13 +44,6 @@ OD::LineStyle fromQPen( const QPen& qpen )
     const OD::Color color = fromQColor( qpen.color() );
     return OD::LineStyle( OD::LineStyle::Type(qpen.style()), qpen.width(),
 			  color );
-}
-
-
-double toLineWidth( int pixels )
-{
-    const int dpi = uiMain::getMinDPI();
-    return dpi > 0 ? pixels * 72. / dpi : pixels;
 }
 
 
