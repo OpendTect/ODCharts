@@ -16,6 +16,7 @@ ________________________________________________________________________
 #include "jkqtcommon/jkqtpstringtools.h"
 #include "jkqtplotter/jkqtpbaseplotter.h"
 #include "jkqtplotter/jkqtpdatastorage.h"
+#include "jkqtplotter/graphs/jkqtpfilledcurve.h"
 #include "jkqtplotter/graphs/jkqtplines.h"
 #include "jkqtplotter/graphs/jkqtpscatter.h"
 
@@ -76,7 +77,8 @@ protected:
 };
 
 
-uiChartSeries::uiChartSeries()
+uiChartSeries::uiChartSeries( bool graphatbottom )
+    : graphatbottom_(graphatbottom)
 {
 }
 
@@ -190,7 +192,10 @@ void uiChartSeries::attachGraph()
 
     requestRedraw();
     applyAxes();
-    plt->addGraph( elem );
+    if ( graphatbottom_ )
+	plt->addGraphAtBottom( elem );
+    else
+	plt->addGraph( elem );
 }
 
 
@@ -815,8 +820,42 @@ void uiScatterSeries::copyPoints( const uiScatterSeries& other )
 
 
 // uiAreaSeries
+class ODAreaGraph : public JKQTPFilledCurveXGraph
+{
+public:
+
+double hitTest( const QPointF&, QPointF*, QString*,
+		JKQTPPlotElement::HitTestMode ) const override
+{
+    return JKQTP_NAN;
+}
+
+
+void draw( JKQTPEnhancedPainter& painter ) override
+{
+    setBaseline( getYAxis()->getMin() );
+    JKQTPFilledCurveXGraph::draw( painter );
+}
+
+};
+
+
+class ODAreaRangeGraph : public JKQTPFilledVerticalRangeGraph
+{
+public:
+
+double hitTest( const QPointF&, QPointF*, QString*,
+		JKQTPPlotElement::HitTestMode ) const override
+{
+    return JKQTP_NAN;
+}
+
+};
+
+
 uiAreaSeries::uiAreaSeries( uiLineSeries* upper, uiLineSeries* lower )
-    : upperseries_(upper)
+    : uiChartSeries(true)
+    , upperseries_(upper)
     , lowerseries_(lower)
 {
 }
@@ -824,6 +863,101 @@ uiAreaSeries::uiAreaSeries( uiLineSeries* upper, uiLineSeries* lower )
 
 uiAreaSeries::~uiAreaSeries()
 {
+    detachAllNotifiers();
+    if ( chart_ )
+	chart_->removeSeries( this );
+
+    delete upperseries_;
+    delete lowerseries_;
+}
+
+
+JKQTPPlotElement* uiAreaSeries::graph()
+{
+    return graph_;
+}
+
+
+void uiAreaSeries::makeGraph()
+{
+    chart_->addSeries( upperseries_ );
+    if ( lowerseries_ )
+    {
+	chart_->addSeries( lowerseries_ );
+	graph_ = new ODAreaRangeGraph;
+    }
+    else
+	graph_ = new ODAreaGraph;
+
+    applyColumns();
+}
+
+
+void uiAreaSeries::clearGraph()
+{
+    deleteAndNullPtr( graph_ );
+    chart_->removeSeries( upperseries_ );
+    if ( lowerseries_ )
+	chart_->removeSeries( lowerseries_ );
+}
+
+
+void uiAreaSeries::applyStyle()
+{
+    uiChartSeries::applyStyle();
+    applyColor();
+}
+
+
+void uiAreaSeries::applyColumns()
+{
+    if ( !graph_ )
+	return;
+
+    graph_->setXColumn( upperseries_->xcol_ );
+    graph_->setYColumn( upperseries_->ycol_ );
+    mDynamicCastGet(JKQTPFilledVerticalRangeGraph*,rangegraph,graph_)
+    if ( rangegraph && lowerseries_ )
+	rangegraph->setYColumn2( lowerseries_->ycol_ );
+}
+
+
+void uiAreaSeries::applyVisibility()
+{
+    upperseries_->setVisible( visible_ );
+    if ( lowerseries_ )
+	lowerseries_->setVisible( visible_ );
+
+    uiChartSeries::applyVisibility();
+}
+
+
+void uiAreaSeries::applyAxes()
+{
+    for ( auto* axis : axes_ )
+    {
+	upperseries_->attachAxis( axis );
+	if ( lowerseries_ )
+	    lowerseries_->attachAxis( axis );
+    }
+
+    uiChartSeries::applyAxes();
+}
+
+
+void uiAreaSeries::applyColor()
+{
+    mDynamicCastGet(JKQTPGraphLineAndFillStyleMixin*,fillstyle,graph_)
+    if ( !fillstyle )
+	return;
+
+    fillstyle->setDrawLine( false );
+    if ( color_ == OD::Color::NoColor() )
+	return;
+
+    QColor qcol;
+    toQColor( qcol, color_ );
+    fillstyle->setFillColor( qcol );
 }
 
 
@@ -833,21 +967,26 @@ OD::Color uiAreaSeries::color() const
 }
 
 
-OD::LineStyle uiAreaSeries::borderStyle() const
-{
-    return borderstyle_;
-}
-
-
 void uiAreaSeries::setColor( OD::Color color )
 {
+    if ( color_ == color )
+	return;
+
     color_ = color;
+    applyColor();
+    styleChanged();
 }
 
 
-void uiAreaSeries::setBorderStyle( const OD::LineStyle& ls, bool )
+OD::LineStyle uiAreaSeries::borderStyle() const
 {
-    borderstyle_ = ls;
+    return upperseries_->lineStyle();
+}
+
+
+void uiAreaSeries::setBorderStyle( const OD::LineStyle& ls, bool usetransp )
+{
+    upperseries_->setLineStyle( ls, usetransp );
 }
 
 
@@ -865,43 +1004,51 @@ uiLineSeries* uiAreaSeries::lowerSeries() const
 
 void uiAreaSeries::setUpperSeries( uiLineSeries* series )
 {
+    if ( !series || series == upperseries_ )
+	return;
+
+    uiChart* chart = chart_;
+    detach();
+    delete upperseries_;
     upperseries_ = series;
+    attachTo( chart );
 }
 
 
 void uiAreaSeries::setLowerSeries( uiLineSeries* series )
 {
+    if ( series == lowerseries_ )
+	return;
+
+    uiChart* chart = chart_;
+    detach();
+    delete lowerseries_;
     lowerseries_ = series;
+    attachTo( chart );
 }
 
 
 bool uiAreaSeries::pointsVisible() const
 {
-    return pointsvisible_;
+    return upperseries_->pointsVisible();
 }
 
 
 void uiAreaSeries::setPointsVisible( bool yn )
 {
-    pointsvisible_ = yn;
+    upperseries_->setPointsVisible( yn );
 }
 
 
 bool uiAreaSeries::linesVisible() const
 {
-    return borderstyle_.type_ != OD::LineStyle::None;
+    return upperseries_->lineVisible();
 }
 
 
 void uiAreaSeries::setLinesVisible( bool yn )
 {
-    if ( yn && !linesVisible() )
-	borderstyle_.type_ = savedlinetype_;
-    else if ( !yn && linesVisible() )
-    {
-	savedlinetype_ = borderstyle_.type_;
-	borderstyle_.type_ = OD::LineStyle::None;
-    }
+    upperseries_->setLineVisible( yn );
 }
 
 

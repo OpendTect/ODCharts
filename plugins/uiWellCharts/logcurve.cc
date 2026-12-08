@@ -569,4 +569,5 @@ void LogCurve::usePar( const IOPar& par, bool styleonly )
     setFillPar( fillstr, true );
     par.get( uiChartFillx::toString(uiChartFillx::Right), fillstr );
     setFillPar( fillstr, false );
+    leftfill_->updateCB( nullptr );
 }
