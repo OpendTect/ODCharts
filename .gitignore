@@ -36,3 +36,8 @@ plugins/*/launch-*.cmd
 # Others
 *.patch
 *.sw?
+
+# Pixi
+.pixi/
+build*/
+inst*/

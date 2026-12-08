@@ -1,0 +1,92 @@
+[workspace]
+channels = ["conda-forge"]
+name = "ODCharts"
+platforms = ["linux-64", "win-64"]
+version = "8.1"
+description = "Pixi setup to build ODCharts for OpendTect v8.1"
+
+[activation.env]
+OpendTect_DIR = "/home/wayne/Development/dGB/odmain/for_odcharts"
+OD_BINARY_BASEDIR = "$OpendTect_DIR/inst"
+OD_PIXI_PREFIX = "$OpendTect_DIR/.pixi/envs/default"
+
+[dependencies]
+cmake = "<4.0"
+git = "*"
+ninja = "*"
+
+[target.win-64.dependencies]
+vs2022_win-64 = ">=19.44"
+zlib = "1.3.*"
+
+[target.linux-64.dependencies]
+gxx = "<13.4"
+binutils = "*"
+glib = "*"
+sysroot_linux-64 = "*"
+
+#[tasks.clone]
+# git clone the OpendTect main branch
+#cmd = "git clone -b main --depth 1 https://github.com/OpendTect/OpendTect.git"
+
+[tasks.config]
+cmd = [
+    "cmake",
+    "-G", "Ninja Multi-Config",
+    "-S", "./",
+    "-B", "./build_pixi",
+    "-D", "OpendTect_DIR=$OpendTect_DIR",
+    "-D", "OD_BINARY_BASEDIR=$OD_BINARY_BASEDIR",
+    "-D", "CMAKE_INSTALL_PREFIX=$OD_BINARY_BASEDIR",
+    "-D", "CMAKE_PREFIX_PATH=$OD_PIXI_PREFIX",
+    "-D", "CMAKE_BUILD_WITH_INSTALL_RPATH=ON",
+    "-D", "CMAKE_EXE_LINKER_FLAGS=-Wl,-rpath-link,$OD_PIXI_PREFIX/lib",
+    "-D", "CMAKE_SHARED_LINKER_FLAGS=-Wl,-rpath-link,$OD_PIXI_PREFIX/lib",
+    "-D", "CMAKE_MODULE_LINKER_FLAGS=-Wl,-rpath-link,$OD_PIXI_PREFIX/lib",
+]
+
+[tasks.build-dev]
+cmd = [
+    "cmake",
+    "--build", "./build_pixi",
+    "--config", "Debug",
+    "&&",
+    "cmake",
+    "--install", "./build_pixi",
+    "--config", "Debug"
+]
+
+[tasks.build]
+cmd = [
+    "cmake",
+    "--build", "./build_pixi",
+    "--config", "Release",
+    "&&",
+    "cmake",
+    "--install", "./build_pixi",
+    "--config", "Release"
+]
+
+[tasks.clean]
+cmd = ["cmake", "-E", "remove_directory", "build_pixi"]
+
+[tasks.reconfigure]
+depends-on = ["clean", "config"]
+
+[target.linux-64.tasks.release]
+cmd = "$OD_BINARY_BASEDIR/bin/lux64/Release/od_main"
+env = {QT_QPA_PLATFORM="xcb"}
+
+[target.linux-64.tasks.logviewer]
+cmd = "$OD_BINARY_BASEDIR/bin/lux64/Release/od_LogViewer"
+env = {QT_QPA_PLATFORM="xcb"}
+
+[target.linux-64.tasks.debug]
+cmd = "gdb $OD_BINARY_BASEDIR/bin/lux64/Debug/od_main"
+env = {QT_QPA_PLATFORM="xcb"}
+
+[target.win-64.tasks.release]
+cmd = "$OD_BINARY_BASEDIR/bin/win64/Release/od_main.exe"
+
+[target.win-64.tasks.debug]
+cmd = "gdb $OD_BINARY_BASEDIR/bin/win64/Debug/od_main.exe"
