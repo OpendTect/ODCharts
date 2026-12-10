@@ -441,6 +441,7 @@ void uiChartAxis::applyTicks()
     rg.sort();
     const bool userticks =
 	!mIsUdf(tickinterval_) && tickinterval_ > 0.f &&
+	rg.width() >= 2.f*tickinterval_ &&
 	rg.width() <= 100.f*tickinterval_;
     jkaxis_->setAutoAxisSpacing( !userticks );
     if ( userticks )

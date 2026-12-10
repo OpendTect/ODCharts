@@ -34,6 +34,7 @@ ODChartView( uiChartView& hndle, uiParent* p, const char* nm )
     registerMouseDragAction( Qt::MiddleButton, Qt::NoModifier,
 			     jkqtpmdaPanPlotOnMove );
     setMouseMoveActionAsToolTip( true );
+    setCursor( Qt::ArrowCursor );
 }
 
 
@@ -53,6 +54,9 @@ protected:
     void		mouseReleaseEvent(QMouseEvent*) override;
     void		mousePressEvent(QMouseEvent*) override;
     void		mouseDoubleClickEvent(QMouseEvent*) override;
+
+    QMouseEvent		getZoomEvent(const QMouseEvent&,bool atstart) const;
+    void		applyCursor(Qt::MouseButtons);
 };
 
 
@@ -76,12 +80,70 @@ void ODChartView::paintEvent( QPaintEvent* ev )
 }
 
 
+void ODChartView::applyCursor( Qt::MouseButtons buttons )
+{
+    Qt::CursorShape shape = Qt::ArrowCursor;
+    if ( buttons.testFlag(Qt::MiddleButton) )
+    {
+	const uiChartView::ZoomStyle style = handle_.zoomStyle();
+	if ( style == uiChartView::VerticalZoom )
+	    shape = Qt::SizeVerCursor;
+	else if ( style == uiChartView::HorizontalZoom )
+	    shape = Qt::SizeHorCursor;
+	else
+	    shape = Qt::SizeAllCursor;
+    }
+
+    if ( cursor().shape() != shape )
+	setCursor( shape );
+}
+
+
+QMouseEvent ODChartView::getZoomEvent( const QMouseEvent& ev,
+				       bool atstart ) const
+{
+    QPointF pos = ev.position();
+    const bool leftbut = ev.button()==Qt::LeftButton ||
+			 ev.buttons().testFlag( Qt::LeftButton );
+    const uiChartView::ZoomStyle style = handle_.zoomStyle();
+    if ( leftbut && style==uiChartView::VerticalZoom )
+    {
+	const double left = getPlotter()->getInternalPlotBorderLeft();
+	const double right = left + getPlotter()->getPlotWidth();
+	pos.setX( (atstart ? left : right) * getMagnification() );
+    }
+    else if ( leftbut && style==uiChartView::HorizontalZoom )
+    {
+	const double top = getPlotter()->getInternalPlotBorderTop();
+	const double bottom = top + getPlotter()->getPlotHeight();
+	pos.setY( (atstart ? top : bottom) * getMagnification() +
+		  getPlotYOffset() );
+    }
+
+    return QMouseEvent( ev.type(), pos, ev.globalPosition(), ev.button(),
+			ev.buttons(), ev.modifiers(), ev.pointingDevice() );
+}
+
+
 void ODChartView::mouseMoveEvent( QMouseEvent* ev )
 {
     lastmousebut_ = ev->button();
     lastkeymod_ = ev->modifiers();
     handle_.mouseMove.trigger( Geom::PointF(ev->pos().x(), ev->pos().y()) );
-    JKQTPlotter::mouseMoveEvent( ev );
+    QMouseEvent zoomev = getZoomEvent( *ev, false );
+    const bool panning = ev->buttons().testFlag( Qt::MiddleButton );
+    const bool wasdrawing = doDrawing;
+    if ( panning )
+	doDrawing = false;
+
+    JKQTPlotter::mouseMoveEvent( &zoomev );
+    if ( panning && wasdrawing && isEmittingSignalsEnabled() )
+    {
+	doDrawing = true;
+	redrawPlot();
+    }
+
+    applyCursor( ev->buttons() );
 }
 
 
@@ -94,7 +156,9 @@ void ODChartView::mouseReleaseEvent( QMouseEvent* ev )
 	 handle_.zoomStyle() != uiChartView::NoZoom )
 	zoomOut();
 
-    JKQTPlotter::mouseReleaseEvent( ev );
+    QMouseEvent zoomev = getZoomEvent( *ev, false );
+    JKQTPlotter::mouseReleaseEvent( &zoomev );
+    applyCursor( ev->buttons() );
 }
 
 
@@ -103,7 +167,9 @@ void ODChartView::mousePressEvent( QMouseEvent* ev )
     lastmousebut_ = ev->button();
     lastkeymod_ = ev->modifiers();
     handle_.mousePress.trigger( Geom::PointF(ev->pos().x(), ev->pos().y()) );
-    JKQTPlotter::mousePressEvent( ev );
+    QMouseEvent zoomev = getZoomEvent( *ev, true );
+    JKQTPlotter::mousePressEvent( &zoomev );
+    applyCursor( ev->buttons() );
 }
 
 
@@ -216,11 +282,18 @@ uiChartView::ZoomStyle uiChartView::zoomStyle() const
 void uiChartView::applyZoomStyle()
 {
     if ( zoomstyle_ == NoZoom )
+    {
 	odchartview_->deregisterMouseDragAction( Qt::LeftButton,
 						 Qt::NoModifier );
+	odchartview_->deregisterMouseWheelAction( Qt::NoModifier );
+    }
     else
+    {
 	odchartview_->registerMouseDragAction( Qt::LeftButton, Qt::NoModifier,
 					       jkqtpmdaZoomByRectangle );
+	const JKQTPMouseWheelActions wheelzoom = jkqtpmwaZoomFixedMouseByWheel;
+	odchartview_->registerMouseWheelAction( Qt::NoModifier, wheelzoom );
+    }
 
     if ( uichart_ )
 	uichart_->setRangeFixed( zoomstyle_ == VerticalZoom,
