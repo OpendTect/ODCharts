@@ -22,6 +22,7 @@ uiLogView::uiLogView( uiParent* p, const char* nm, bool applyall )
     , applyall_(applyall)
 {
     setZoomStyle( VerticalZoom );
+    setFrameWidth( 8 );
 }
 
 

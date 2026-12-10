@@ -28,6 +28,9 @@ public:
     enum ZoomStyle		{ NoZoom, VerticalZoom, HorizontalZoom,
 				  RectangleZoom };
     void			setBackgroundColor(const OD::Color&) override;
+    void			setFrameWidth(int);
+				/*!<Frame around the chart in the background
+				    colour, or the window colour if none */
     void			setMinimumSize(int width,int height);
     void			setZoomStyle(ZoomStyle);
     ZoomStyle			zoomStyle() const;
@@ -46,4 +49,5 @@ protected:
 
     uiChart*			uichart_ = nullptr;
     ZoomStyle			zoomstyle_ = NoZoom;
+    int				framewidth_ = 0;
 };
