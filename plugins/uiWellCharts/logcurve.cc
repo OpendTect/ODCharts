@@ -155,7 +155,9 @@ void LogCurve::addTo( uiLogChart& logchart, const OD::LineStyle& lstyle,
     setZType( logchart.zType(), false );
     axis_ = logchart.makeLogAxis( logtitle, min, max, reverse );
     axis_->setLineStyle( lstyle );
-    disprange_ = axis_->range();
+    if ( logchart.getScale()==uiWellCharts::Linear )
+	disprange_ = axis_->range();
+
     logchart.addAxis( axis_, OD::Top );
     logchart.getZAxis()->setAxisLimits( zrange_ );
     BufferString callouttxt( wellName(), "\nDepth: %2\n", logname_ );

@@ -15,6 +15,7 @@ ________________________________________________________________________
 
 #include "jkqtplotter/jkqtpbaseplotter.h"
 #include "jkqtplotter/jkqtpcoordinateaxes.h"
+#include "jkqtplotter/jkqtpgraphsbase.h"
 
 #include <QApplication>
 
@@ -45,6 +46,165 @@ static QString formatTickLabel( const char* fmt, double val )
     format.replace( "%d", "%.0f" );
     return QString::asprintf( format.buf(), val );
 }
+
+
+//! Grid lines of an axis with fixed ticks, major and minor in their own style
+class ODChartAxisGrid : public JKQTPPlotElement
+{
+public:
+
+ODChartAxisGrid()
+{
+}
+
+
+void draw( JKQTPEnhancedPainter& painter ) override
+{
+    if ( !parent || !axis_ )
+	return;
+
+    painter.save();
+    drawLines( painter, minorpos_, minorpen_ );
+    drawLines( painter, majorpos_, majorpen_ );
+    if ( drawteeth_ )
+    {
+	drawTeeth( painter, minorpos_, ticklen_/2. );
+	drawTeeth( painter, majorpos_, ticklen_ );
+    }
+
+    painter.restore();
+}
+
+
+void drawKeyMarker( JKQTPEnhancedPainter&, const QRectF& ) override
+{
+}
+
+
+QColor getKeyLabelColor() const override
+{
+    return QColor();
+}
+
+
+bool getXMinMax( double&, double&, double& ) override
+{
+    return false;
+}
+
+
+bool getYMinMax( double&, double&, double& ) override
+{
+    return false;
+}
+
+
+static QPen makePen( const OD::LineStyle& ls, bool visible )
+{
+    if ( !visible || ls.type_==OD::LineStyle::None )
+	return QPen( Qt::NoPen );
+
+    QColor qcol;
+    toQColor( qcol, ls.color_, true );
+    QPen pen( qcol );
+    pen.setWidthF( uiMain::getNrPointsFromPixels(ls.width_) );
+    pen.setStyle( sCast(Qt::PenStyle,ls.type_) );
+    return pen;
+}
+
+    JKQTPCoordinateAxis*	axis_ = nullptr;
+    bool			ishor_ = true;
+    QVector<double>		majorpos_;
+    QVector<double>		minorpos_;
+    QPen			majorpen_ = QPen( Qt::NoPen );
+    QPen			minorpen_ = QPen( Qt::NoPen );
+    OD::Edge			edge_ = OD::Edge::Top;
+    double			ticklen_ = 0.;
+    bool			drawteeth_ = false;
+
+protected:
+
+void drawTeeth( JKQTPEnhancedPainter& painter, const QVector<double>& pos,
+		double lenpt )
+{
+    if ( pos.isEmpty() || lenpt<=0. )
+	return;
+
+    QPen pen( Qt::black );
+    pen.setWidthF( parent->pt2px(painter,1.) );
+    painter.setPen( pen );
+    const double len = parent->pt2px( painter, lenpt );
+    const double left = parent->getInternalPlotBorderLeft();
+    const double top = parent->getInternalPlotBorderTop();
+    const double right = left + parent->getPlotWidth();
+    const double bottom = top + parent->getPlotHeight();
+    double edge = top;
+    double dir = 1.;
+    if ( edge_==OD::Edge::Bottom )
+    {
+	edge = bottom;
+	dir = -1.;
+    }
+    else if ( edge_==OD::Edge::Left )
+	edge = left;
+    else if ( edge_==OD::Edge::Right )
+    {
+	edge = right;
+	dir = -1.;
+    }
+
+    const double axmin = axis_->getMin();
+    const double axmax = axis_->getMax();
+    const double eps = (axmax - axmin) * 1e-6;
+    for ( const double val : pos )
+    {
+	if ( val<=axmin+eps || val>=axmax-eps )
+	    continue;
+
+	const double px = axis_->x2p( val );
+	if ( ishor_ )
+	    painter.drawLine( QLineF(px,edge,px,edge+dir*len) );
+	else
+	    painter.drawLine( QLineF(edge,px,edge+dir*len,px) );
+    }
+}
+
+
+
+void drawLines( JKQTPEnhancedPainter& painter, const QVector<double>& pos,
+		const QPen& ptpen )
+{
+    if ( ptpen.style()==Qt::NoPen || pos.isEmpty() )
+	return;
+
+    QPen pen( ptpen );
+    pen.setWidthF( parent->pt2px(painter,ptpen.widthF()) );
+    const double left = parent->getInternalPlotBorderLeft();
+    const double top = parent->getInternalPlotBorderTop();
+    const double right = left + parent->getPlotWidth();
+    const double bottom = top + parent->getPlotHeight();
+    const double axmin = axis_->getMin();
+    const double axmax = axis_->getMax();
+    const double eps = (axmax - axmin) * 1e-6;
+    painter.save();
+    painter.setPen( pen );
+    painter.setClipRect( QRectF(left,top,right-left,bottom-top) );
+    for ( const double val : pos )
+    {
+	if ( val<axmin-eps || val>axmax+eps )
+	    continue;
+
+	const double px = axis_->x2p( val );
+	if ( ishor_ )
+	    painter.drawLine( QLineF(px,top,px,bottom) );
+	else
+	    painter.drawLine( QLineF(left,px,right,px) );
+    }
+
+    painter.restore();
+}
+
+};
 
 
 uiChartAxis::uiChartAxis( AxisType type )
@@ -551,6 +711,38 @@ uiValueAxis::uiValueAxis()
 uiValueAxis::~uiValueAxis()
 {
     detachAllNotifiers();
+    removeFixedGrid();
+    delete fixedgrid_;
+}
+
+
+void uiValueAxis::detach()
+{
+    removeFixedGrid();
+    if ( jkaxis_ )
+	jkaxis_->clearAxisTickLabels();
+
+    uiChartAxis::detach();
+}
+
+
+void uiValueAxis::removeFixedGrid()
+{
+    JKQTBasePlotter* plotter = jkaxis_ ? jkaxis_->getParent() : nullptr;
+    if ( plotter && fixedgrid_ && plotter->containsGraph(fixedgrid_) )
+	plotter->deleteGraph( fixedgrid_, false );
+
+    if ( fixedgrid_ )
+	fixedgrid_->axis_ = nullptr;
+}
+
+
+bool uiValueAxis::hasFixedTicks() const
+{
+    Interval<float> rg( range_ );
+    rg.sort();
+    const bool haswidth = !mIsZero(rg.width(),mDefEpsF);
+    return ticktype_==TicksFixed && tickcount_>=2 && haswidth;
 }
 
 
@@ -682,22 +874,37 @@ void uiValueAxis::applyTicks()
 	return;
 
     jkaxis_->clearAxisTickLabels();
-    Interval<float> rg( range_ );
-    rg.sort();
-    if ( ticktype_ != TicksFixed || tickcount_ < 2 ||
-	 mIsZero(rg.width(),mDefEpsF) )
+    if ( !hasFixedTicks() )
     {
+	removeFixedGrid();
 	uiChartAxis::applyTicks();
+	applyGrid();
 	return;
     }
 
+    if ( !fixedgrid_ )
+	fixedgrid_ = new ODChartAxisGrid;
+
+    JKQTBasePlotter* plotter = jkaxis_->getParent();
+    if ( plotter && !plotter->containsGraph(fixedgrid_) )
+	plotter->addGraphAtBottom( fixedgrid_ );
+
+    fixedgrid_->axis_ = jkaxis_;
+    fixedgrid_->ishor_ = orientation_ == OD::Horizontal;
+    fixedgrid_->majorpos_.clear();
+    fixedgrid_->minorpos_.clear();
+    Interval<float> rg( range_ );
+    rg.sort();
     const JKQTPCoordinateAxisStyle& style = jkaxis_->getCurrentAxisStyle();
     const double ticklen = mMAX(style.tickInsideLength,
 				style.tickOutsideLength);
     jkaxis_->setTickOutsideLength( ticklen );
     jkaxis_->setTickInsideLength( 0 );
-    const int nrminor = axisref_==JKQTPPrimaryAxis ? mMAX(minortickcount_,0)
-						    : 0;
+    const bool isprimary = axisref_==JKQTPPrimaryAxis;
+    fixedgrid_->edge_ = edge_;
+    fixedgrid_->ticklen_ = ticklen;
+    fixedgrid_->drawteeth_ = isprimary;
+    const int nrminor = isprimary ? mMAX(minortickcount_,0) : 0;
     const double majorstep = double(rg.width()) / (tickcount_-1);
     const double minorstep = majorstep / (nrminor+1);
     for ( int imajor=0; imajor<tickcount_; imajor++ )
@@ -707,12 +914,32 @@ void uiValueAxis::applyTicks()
 			      : rg.start_ + imajor*majorstep;
 	jkaxis_->addAxisTickLabel( majorpos,
 				   formatTickLabel(labelformat_,majorpos) );
+	fixedgrid_->majorpos_.append( majorpos );
 	if ( imajor==tickcount_-1 )
 	    break;
 
 	for ( int iminor=1; iminor<=nrminor; iminor++ )
-	    jkaxis_->addAxisTickLabel( majorpos + iminor*minorstep, QString() );
+	{
+	    fixedgrid_->minorpos_.append( majorpos + iminor*minorstep );
+	}
     }
+
+    applyGrid();
+}
+
+
+void uiValueAxis::applyGrid()
+{
+    uiChartAxis::applyGrid();
+    if ( !jkaxis_ || !fixedgrid_ || !fixedgrid_->axis_ )
+	return;
+
+    jkaxis_->setDrawGrid( false );
+    jkaxis_->setDrawMinorGrid( false );
+    ODChartAxisGrid& grid = *fixedgrid_;
+    grid.majorpen_ = ODChartAxisGrid::makePen( gridstyle_, gridvisible_ );
+    grid.minorpen_ = ODChartAxisGrid::makePen( minorgridstyle_,
+					       minorgridvisible_ );
 }
 
 
@@ -765,6 +992,15 @@ void uiLogValueAxis::setLabelFormat( const char* format )
 BufferString uiLogValueAxis::labelFormat() const
 {
     return labelformat_;
+}
+
+
+void uiLogValueAxis::detach()
+{
+    if ( jkaxis_ )
+	jkaxis_->setLogAxis( false );
+
+    uiChartAxis::detach();
 }
 
 

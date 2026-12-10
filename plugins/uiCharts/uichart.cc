@@ -322,6 +322,7 @@ void uiChart::applyBackground()
     requestRedraw();
     plotter_->setExportBackgroundColor( qcol );
     plotter_->setBackgroundColor( qcol );
+    plotter_->setPlotBackgroundColor( qcol );
 }
 
 
