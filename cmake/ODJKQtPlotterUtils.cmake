@@ -94,6 +94,7 @@ macro( OD_FIND_JKQTPLOTTER )
 		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-unused-variable>
 		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-unused-but-set-variable>
 		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-deprecated-declarations>
+		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-error=uninitialized>
 		$<$<COMPILE_LANG_AND_ID:CXX,GNU>:-Wno-suggest-override> )
 	    unset( _jkqt_tgt )
 	endforeach()
