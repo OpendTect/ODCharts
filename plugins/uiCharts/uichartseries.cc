@@ -17,6 +17,7 @@ ________________________________________________________________________
 #include "jkqtplotter/jkqtpbaseplotter.h"
 #include "jkqtplotter/jkqtpdatastorage.h"
 #include "jkqtplotter/graphs/jkqtpfilledcurve.h"
+#include "jkqtplotter/graphs/jkqtpgeolines.h"
 #include "jkqtplotter/graphs/jkqtplines.h"
 #include "jkqtplotter/graphs/jkqtpscatter.h"
 
@@ -150,6 +151,18 @@ void uiChartSeries::requestRedraw()
 {
     if ( chart_ )
 	chart_->requestRedraw();
+}
+
+
+int uiChartSeries::axisRef( OD::Orientation orient ) const
+{
+    for ( const auto* axis : axes_ )
+    {
+	if ( axis->orientation() == orient )
+	    return axis->axisref_;
+    }
+
+    return -1;
 }
 
 
@@ -1053,5 +1066,104 @@ void uiAreaSeries::setLinesVisible( bool yn )
 
 
 void uiAreaSeries::initCallBacks()
+{
+}
+
+
+// uiMarkerLineSeries
+uiMarkerLineSeries::uiMarkerLineSeries()
+{
+}
+
+
+uiMarkerLineSeries::~uiMarkerLineSeries()
+{
+    detachAllNotifiers();
+    if ( chart_ )
+	chart_->removeSeries( this );
+}
+
+
+JKQTPPlotElement* uiMarkerLineSeries::graph()
+{
+    return graph_;
+}
+
+
+void uiMarkerLineSeries::makeGraph()
+{
+    graph_ = new JKQTPGeoInfiniteLine( plotter(), 0., value_, 1., 0. );
+    graph_->setTwoSided( true );
+}
+
+
+void uiMarkerLineSeries::clearGraph()
+{
+    deleteAndNullPtr( graph_ );
+}
+
+
+void uiMarkerLineSeries::applyStyle()
+{
+    uiChartSeries::applyStyle();
+    applyLineStyle();
+}
+
+
+void uiMarkerLineSeries::applyValue()
+{
+    if ( graph_ )
+	graph_->setY( value_ );
+}
+
+
+void uiMarkerLineSeries::applyLineStyle()
+{
+    if ( !graph_ )
+	return;
+
+    QColor qcol;
+    toQColor( qcol, linestyle_.color_, true );
+    graph_->setLineColor( qcol );
+    graph_->setLineWidth( toLineWidth(linestyle_.width_) );
+    graph_->setLineStyle( sCast(Qt::PenStyle,linestyle_.type_) );
+}
+
+
+void uiMarkerLineSeries::setValue( float val )
+{
+    if ( mIsUdf(val) || val == value_ )
+	return;
+
+    value_ = val;
+    requestRedraw();
+    applyValue();
+}
+
+
+float uiMarkerLineSeries::value() const
+{
+    return value_;
+}
+
+
+void uiMarkerLineSeries::setLineStyle( const OD::LineStyle& ls, bool )
+{
+    if ( linestyle_ == ls )
+	return;
+
+    linestyle_ = ls;
+    applyLineStyle();
+    styleChanged();
+}
+
+
+OD::LineStyle uiMarkerLineSeries::lineStyle() const
+{
+    return linestyle_;
+}
+
+
+void uiMarkerLineSeries::initCallBacks()
 {
 }

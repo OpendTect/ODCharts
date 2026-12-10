@@ -15,6 +15,7 @@ ________________________________________________________________________
 #include "draw.h"
 #include "enums.h"
 #include "geometry.h"
+#include "odcommonenums.h"
 #include "typeset.h"
 #include "uistring.h"
 
@@ -22,6 +23,7 @@ class uiChart;
 class uiChartAxis;
 class JKQTBasePlotter;
 class JKQTPDatastore;
+class JKQTPGeoInfiniteLine;
 class JKQTPPlotElement;
 class JKQTPXYGraph;
 
@@ -32,6 +34,8 @@ public:
     virtual			~uiChartSeries();
 
     void			attachAxis(uiChartAxis*);
+    int				axisRef(OD::Orientation) const;
+				//<! -1 when no axis of this orientation
     BufferString		name() const;
     void			setName(const char*);
 
@@ -239,4 +243,34 @@ protected:
     uiLineSeries*		lowerseries_;
     JKQTPXYGraph*		graph_ = nullptr;
     OD::Color			color_ = OD::Color::NoColor();
+};
+
+
+//! Horizontal line over the whole plot width at one value of its vertical axis
+
+mExpClass(uiCharts) uiMarkerLineSeries : public uiChartSeries
+{
+public:
+			uiMarkerLineSeries();
+			~uiMarkerLineSeries();
+
+    void		setValue(float);
+    float		value() const;
+
+    void		setLineStyle(const OD::LineStyle&,bool usetransp=false);
+    OD::LineStyle	lineStyle() const;
+
+    void		initCallBacks() override;
+
+protected:
+    JKQTPPlotElement*	graph() override;
+    void		makeGraph() override;
+    void		clearGraph() override;
+    void		applyStyle() override;
+    void		applyValue();
+    void		applyLineStyle();
+
+    JKQTPGeoInfiniteLine*	graph_ = nullptr;
+    float			value_ = 0.f;
+    OD::LineStyle		linestyle_;
 };
