@@ -17,6 +17,7 @@ ________________________________________________________________________
 
 class uiChart;
 class JKQTPCoordinateAxis;
+class ODChartAxisGrid;
 
 
 mExpClass(uiCharts) uiChartAxis : public CallBacker
@@ -79,7 +80,7 @@ protected:
 
     void		setEdge(OD::Edge);
     void		attachTo(uiChart&,JKQTPCoordinateAxis&,int axisref);
-    void		detach();
+    virtual void	detach();
     void		applySettings();
     virtual void	applyScale();
     virtual void	applyRange();
@@ -89,7 +90,7 @@ protected:
     void		applyTitle();
     void		applyDrawMode();
     void		applyLine();
-    void		applyGrid();
+    virtual void	applyGrid();
     void		requestRedraw();
 
     AxisType		type_;
@@ -142,13 +143,19 @@ public:
     void		applyNiceNumbers();
 
 protected:
+    void		detach() override;
     void		applyRange() override;
     void		applyTicks() override;
     void		applyLabelFormat() override;
+    void		applyGrid() override;
+    bool		hasFixedTicks() const;
+    void		removeFixedGrid();
 
     Interval<float>	axislimits_;
     BufferString	labelformat_;
     TickType		ticktype_ = TicksFixed;
+    ODChartAxisGrid*	fixedgrid_ = nullptr;
+			//<! Grid lines of the fixed ticks, owned
 };
 
 
@@ -164,6 +171,7 @@ public:
     void		setBase(float);
 
 protected:
+    void		detach() override;
     void		applyScale() override;
     void		applyLabelFormat() override;
 

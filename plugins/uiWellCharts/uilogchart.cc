@@ -373,17 +373,16 @@ uiChartAxis* uiLogChart::makeLogAxis( const BufferString& logtitle, float axmin,
 	vaxis->setLabelFormat( "%g" );
 	if ( axmax<=0.f )
 	    axmax = -axmax;
-	if ( logcurves_.size() )
-	{
-	    Interval<float> maxis = logcurves_.first()->dispRange();
-	    reverse = maxis.isRev();
-            const float mmax = maxis.isRev() ? maxis.start_ : maxis.stop_;
-            const float mmin = maxis.isRev() ? maxis.stop_ : maxis.start_;
-	    const float mexp = Math::Log10(mmax) -
-			       Math::Floor(Math::Log10(mmax/axmax));
-	    axmax = Math::PowerOf( 10.f, mexp );
-	    axmin = mmin/mmax*axmax;
-	}
+
+	if ( axmax<=0.f )
+	    axmax = 1.f;
+
+	if ( axmin<=0.f || axmin>=axmax )
+	    axmin = axmax / 100.f;
+
+	const float eps = 1e-4f;
+	axmin = Math::PowerOf( 10.f, Math::Floor(Math::Log10(axmin)+eps) );
+	axmax = Math::PowerOf( 10.f, Math::Ceil(Math::Log10(axmax)-eps) );
 	vaxis->setRange( axmin, axmax );
 	vaxis->setReverse( reverse );
 	axis = vaxis;
