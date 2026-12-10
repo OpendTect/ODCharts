@@ -20,6 +20,7 @@ set( OD_MODULE_SOURCES
 	chartutils.cc
 )
 
+include( "${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/ODJKQtPlotterUtils.cmake" )
 OD_SETUP_JKQTPLOTTER()
 
 OD_INIT_MODULE()
