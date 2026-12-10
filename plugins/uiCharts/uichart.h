@@ -83,7 +83,13 @@ protected:
     void			getJKAxes(const uiChartSeries*,
 					  JKQTPCoordinateAxis*& xaxis,
 					  JKQTPCoordinateAxis*& yaxis) const;
+    void			setRangeFixed(bool hor,bool ver);
+				//<! Axes the mouse may not zoom or pan
+    bool			isRangeFixed(OD::Orientation) const;
+    void			zoomChangedInPlot();
+				//<! After the user zoomed or panned
 
+    friend class		i_chartMsgHandler;
     friend class		uiChartView;
     friend class		uiChartAxis;
     friend class		uiChartSeries;
@@ -99,6 +105,8 @@ private:
     i_chartMsgHandler*		msghandler_ = nullptr;
     Timer&			redrawtimer_;
     bool			redrawpending_ = false;
+    bool			fixedhor_ = false;
+    bool			fixedver_ = false;
     BufferString		title_;
     bool			titlebold_ = false;
     OD::Color			bgcolor_ = OD::Color::White();
