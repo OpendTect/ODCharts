@@ -44,8 +44,11 @@ endif()
 find_package( Qt${QT_VERSION_MAJOR} COMPONENTS Core CONFIG GLOBAL
 	      PATHS "${QT_ROOT}" NO_DEFAULT_PATH )
 
-include( "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ODJKQtPlotterUtils.cmake" )
-OD_FIND_JKQTPLOTTER()
+option( BUILD_JKQtPlotter "Build JKQtPlotter" ON )
+if ( BUILD_JKQtPlotter )
+    include( "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ODJKQtPlotterUtils.cmake" )
+    OD_FIND_JKQTPLOTTER()
+endif()
 
 #Setup the modules
 set( PLUGINS
