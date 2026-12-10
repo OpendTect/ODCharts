@@ -342,6 +342,8 @@ void uiLogChart::makeZaxis()
     zaxis_->setMinorTickCount( 4 );
     zaxis_->setLabelFormat( "%d" );
     zaxis_->setRange( 0, 1000 );
+    // Depth increases downwards. uiValueAxis::setAxisLimits preserves this
+    // reversal when the limits are updated from the loaded log curves.
     zaxis_->setReverse( true );
     updateZAxisTitle();
     addAxis( zaxis_, OD::Left );
@@ -470,6 +472,7 @@ void uiLogChart::setZShift( float zshift )
 
     zrange = zaxis_->range();
     zrange.shift( rngshift );
+    zrange.sort();
     zaxis_->setRange( zrange.start_, zrange.stop_ );
 }
 

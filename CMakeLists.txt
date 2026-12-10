@@ -24,7 +24,11 @@ endif()
 
 set( OD_BINARY_BASEDIR "" CACHE PATH "OpendTect build directory" )
 if ( "${OD_BINARY_BASEDIR}" STREQUAL "" )
-    set( OD_BINARY_BASEDIR "${OpendTect_DIR}" )
+    if ( DEFINED ENV{CONDA_PREFIX} )
+	set( OD_BINARY_BASEDIR "${OpendTect_DIR}/inst" )
+    else()
+	set( OD_BINARY_BASEDIR "${OpendTect_DIR}" )
+    endif()
 endif()
 
 #Find OpendTect
@@ -33,6 +37,14 @@ if ( NOT "${OD_BINARY_BASEDIR}" STREQUAL "${OpendTect_DIR}" )
     list( APPEND CMAKE_MODULE_PATH "${OD_BINARY_BASEDIR}/CMakeModules" )
 endif()
 find_package( OpendTect )
+if ( DEFINED ENV{CONDA_PREFIX} )
+    OD_FIND_ZLIB()
+    if ( UNIX )
+	OD_FIND_PNG()
+	OD_FIND_Freetype()
+	OD_FIND_Fontconfig()
+    endif()
+endif()
 
 #Find Qt once in the main scope, as OpendTect does
 if ( NOT QT_DIR AND QT_ROOT )
