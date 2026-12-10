@@ -45,10 +45,14 @@ macro( OD_FIND_JKQTPLOTTER )
 	set( BUILD_SHARED_LIBS OFF )
 
 	include( FetchContent )
+	# SYSTEM: consumers (uiCharts, ...) include JKQt headers with -isystem,
+	# so warnings inside those headers are not reported. Plugin sources
+	# keep the normal warning flags.
 	FetchContent_Declare( JKQTPlotter${QT_VERSION_MAJOR}
 	    GIT_REPOSITORY https://github.com/jkriege2/JKQtPlotter.git
 	    GIT_TAG ${JKQtPlotter_GIT_TAG}
 	    GIT_SHALLOW TRUE
+	    SYSTEM
 	)
 	FetchContent_MakeAvailable( JKQTPlotter${QT_VERSION_MAJOR} )
 
@@ -66,8 +70,8 @@ macro( OD_FIND_JKQTPLOTTER )
 		     "JKQtPlotter target 'JKQTPlotter${QT_VERSION_MAJOR}' was not created" )
 	endif()
 
-	# Silence noisy warnings only when compiling JKQt itself (PRIVATE).
-	# Do not mark includes as SYSTEM — plugins keep normal warning levels.
+	# JKQt's own sources are still compiled with normal -I includes.
+	# Silence the same warnings there. Consumers are covered by SYSTEM above.
 	foreach( _jkqt_base JKQTCommon JKQTMath JKQTMathText JKQTPlotter )
 	    set( _jkqt_tgt "${_jkqt_base}${QT_VERSION_MAJOR}" )
 	    if( NOT TARGET ${_jkqt_tgt} )
@@ -82,8 +86,11 @@ macro( OD_FIND_JKQTPLOTTER )
 				INTERFACE_COMPILE_DEFINITIONS "${_jkqt_defs}" )
 	    endif()
 	    unset( _jkqt_defs )
+	    # Global CXX flags enable -Wshadow, -Woverloaded-virtual and
+	    # -Wsuggest-override. Disable them only while compiling JKQt.
 	    target_compile_options( ${_jkqt_tgt} PRIVATE
 		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-shadow>
+		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-overloaded-virtual>
 		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-unused-variable>
 		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-unused-but-set-variable>
 		$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wno-deprecated-declarations>
