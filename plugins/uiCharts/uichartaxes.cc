@@ -11,6 +11,7 @@ ________________________________________________________________________
 
 #include "chartutils.h"
 #include "uichart.h"
+#include "uimain.h"
 
 #include "jkqtplotter/jkqtpbaseplotter.h"
 #include "jkqtplotter/jkqtpcoordinateaxes.h"
@@ -489,7 +490,8 @@ void uiChartAxis::applyLine()
     QColor qcol;
     toQColor( qcol, linestyle_.color_, true );
     jkaxis_->setAxisColor( qcol );
-    jkaxis_->setLineWidth( toLineWidth(linestyle_.width_) );
+    jkaxis_->setLineWidth(
+		uiMain::getNrPointsFromPixels(linestyle_.width_) );
 }
 
 
@@ -503,14 +505,16 @@ void uiChartAxis::applyGrid()
     jkaxis_->setDrawGrid( gridvisible_ &&
 			  gridstyle_.type_!=OD::LineStyle::None );
     jkaxis_->setGridColor( qcol );
-    jkaxis_->setGridWidth( toLineWidth(gridstyle_.width_) );
+    jkaxis_->setGridWidth(
+		uiMain::getNrPointsFromPixels(gridstyle_.width_) );
     jkaxis_->setGridStyle( sCast(Qt::PenStyle,gridstyle_.type_) );
 
     toQColor( qcol, minorgridstyle_.color_, true );
     jkaxis_->setDrawMinorGrid( minorgridvisible_ &&
 			       minorgridstyle_.type_!=OD::LineStyle::None );
     jkaxis_->setMinorGridColor( qcol );
-    jkaxis_->setMinorGridWidth( toLineWidth(minorgridstyle_.width_) );
+    jkaxis_->setMinorGridWidth(
+		uiMain::getNrPointsFromPixels(minorgridstyle_.width_) );
     jkaxis_->setMinorGridStyle( sCast(Qt::PenStyle,minorgridstyle_.type_) );
 }
 
