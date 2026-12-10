@@ -15,6 +15,8 @@ ________________________________________________________________________
 #include "jkqtplotter/jkqtplotter.h"
 
 #include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
 
 
 class ODChartView : public uiObjBodyImpl<uiChartView,JKQTPlotter>
@@ -42,13 +44,36 @@ ODChartView( uiChartView& hndle, uiParent* p, const char* nm )
 
     Qt::MouseButton		lastmousebut_ = Qt::NoButton;
     Qt::KeyboardModifiers	lastkeymod_ = Qt::NoModifier;
+    int				framewidth_ = 0;
+    QColor			framecolor_;
 
 protected:
+    void		paintEvent(QPaintEvent*) override;
     void		mouseMoveEvent(QMouseEvent*) override;
     void		mouseReleaseEvent(QMouseEvent*) override;
     void		mousePressEvent(QMouseEvent*) override;
     void		mouseDoubleClickEvent(QMouseEvent*) override;
 };
+
+
+void ODChartView::paintEvent( QPaintEvent* ev )
+{
+    JKQTPlotter::paintEvent( ev );
+    if ( framewidth_ < 1 )
+	return;
+
+    const QColor col = framecolor_.alpha()>0 ? framecolor_
+				: palette().color( QPalette::Window );
+    QPainterPath outer;
+    outer.addRect( rect() );
+    QPainterPath inner;
+    const int fw = framewidth_;
+    const QRectF innerrect = QRectF( rect() ).adjusted( fw, fw, -fw, -fw );
+    inner.addRoundedRect( innerrect, fw, fw );
+    QPainter painter( this );
+    painter.setRenderHint( QPainter::Antialiasing );
+    painter.fillPath( outer.subtracted(inner), col );
+}
 
 
 void ODChartView::mouseMoveEvent( QMouseEvent* ev )
@@ -117,7 +142,10 @@ void uiChartView::setChart( uiChart* chart )
 
     uichart_ = chart;
     if ( uichart_ )
+    {
+	uichart_->framewidth_ = framewidth_;
 	uichart_->attachPlotter( *odchartview_ );
+    }
 
     applyZoomStyle();
 }
@@ -136,7 +164,30 @@ void uiChartView::setBackgroundColor( const OD::Color& col )
     if ( col != OD::Color::NoColor() )
 	toQColor( qcol, col );
 
-    odchartview_->getPlotter()->setBackgroundColor( qcol );
+    if ( framewidth_ > 0 )
+    {
+	odchartview_->framecolor_ = qcol;
+	odchartview_->update();
+    }
+    else
+	odchartview_->getPlotter()->setBackgroundColor( qcol );
+}
+
+
+void uiChartView::setFrameWidth( int width )
+{
+    if ( framewidth_ == width )
+	return;
+
+    framewidth_ = width;
+    odchartview_->framewidth_ = width;
+    if ( uichart_ )
+    {
+	uichart_->framewidth_ = width;
+	uichart_->applyMargins();
+    }
+
+    odchartview_->update();
 }
 
 

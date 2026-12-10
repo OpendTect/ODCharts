@@ -113,5 +113,6 @@ private:
     bool			legendvisible_ = true;
     OD::Edge			legendpos_ = OD::Edge::Top;
     Geom::RectI			margins_;
+    int				framewidth_ = 0;
     Geom::RectF			plotarea_;
 };

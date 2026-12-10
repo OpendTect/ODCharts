@@ -303,8 +303,10 @@ void uiChart::applyMargins()
 
     requestRedraw();
     const int overhang = getTickLabelOverhang( *plotwidget_ );
-    plotter_->setPlotBorder( margins_.left(), margins_.right() + overhang,
-			     margins_.top() + overhang/2, margins_.bottom() );
+    plotter_->setPlotBorder( margins_.left() + framewidth_,
+			     margins_.right() + overhang + framewidth_,
+			     margins_.top() + overhang/2 + framewidth_,
+			     margins_.bottom() + framewidth_ );
 }
 
 
