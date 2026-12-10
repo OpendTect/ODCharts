@@ -22,32 +22,42 @@ if( NOT DEFINED OpendTect_DIR OR NOT OpendTect_DIR OR
     message( STATUS "Set OpendTect_DIR to: ${OpendTect_DIR}" )
 endif()
 
-#Find OpendTect
-list(APPEND CMAKE_MODULE_PATH "${OpendTect_DIR}/CMakeModules")
-
-if ( DEFINED ENV{CONDA_PREFIX} )
-    if ( NOT DEFINED OD_BINARY_BASEDIR OR NOT OD_BINARY_BASEDIR )
+set( OD_BINARY_BASEDIR "" CACHE PATH "OpendTect build directory" )
+if ( "${OD_BINARY_BASEDIR}" STREQUAL "" )
+    if ( DEFINED ENV{CONDA_PREFIX} )
 	set( OD_BINARY_BASEDIR "${OpendTect_DIR}/inst" )
+    else()
+	set( OD_BINARY_BASEDIR "${OpendTect_DIR}" )
     endif()
-    if ( EXISTS "${OD_BINARY_BASEDIR}/CMakeModules/FindOpendTect.cmake" )
-	list(APPEND CMAKE_MODULE_PATH "${OD_BINARY_BASEDIR}/CMakeModules")
-    endif()
-    find_package( OpendTect )
+endif()
+
+#Find OpendTect
+list( APPEND CMAKE_MODULE_PATH "${OpendTect_DIR}/CMakeModules" )
+if ( NOT "${OD_BINARY_BASEDIR}" STREQUAL "${OpendTect_DIR}" )
+    list( APPEND CMAKE_MODULE_PATH "${OD_BINARY_BASEDIR}/CMakeModules" )
+endif()
+find_package( OpendTect )
+if ( DEFINED ENV{CONDA_PREFIX} )
     OD_FIND_ZLIB()
     if ( UNIX )
 	OD_FIND_PNG()
 	OD_FIND_Freetype()
 	OD_FIND_Fontconfig()
     endif()
-else()
-    find_package( OpendTect )
 endif()
 
-option( BUILD_JKQtPlotter "Build JKQtPlotter" OFF )
-if ( BUILD_JKQtPlotter )
-    include( "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ODJKQtPlotterUtils.cmake" )
-    OD_FIND_JKQTPLOTTER()
+#Find Qt once in the main scope, as OpendTect does
+if ( NOT QT_DIR AND QT_ROOT )
+    set( QT_DIR "${QT_ROOT}/lib/cmake/Qt${QT_VERSION_MAJOR}" )
 endif()
+if ( NOT QT_ROOT AND QT_DIR )
+    get_filename_component( QT_ROOT "${QT_DIR}/../../.." ABSOLUTE )
+endif()
+find_package( Qt${QT_VERSION_MAJOR} COMPONENTS Core CONFIG GLOBAL
+	      PATHS "${QT_ROOT}" NO_DEFAULT_PATH )
+
+include( "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ODJKQtPlotterUtils.cmake" )
+OD_FIND_JKQTPLOTTER()
 
 #Setup the modules
 set( PLUGINS

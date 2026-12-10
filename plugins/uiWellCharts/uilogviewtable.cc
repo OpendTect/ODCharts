@@ -197,6 +197,7 @@ mDefParallelCalcBody( ,
 	return false;
 
     BufferStringSet lognms;
+    BufferStringSet toload;
     const Well::LogSet& logs = wd->logs();
     for ( const auto& lidx : logidx )
     {
@@ -204,21 +205,18 @@ mDefParallelCalcBody( ,
 	    continue;
 
 	const BufferString lognm = logs.getLogNameByIdx( lidx );
+	lognms.add( lognm );
 	if ( !logs.isLoaded(lognm.buf()) )
-	    lognms.add( logs.getLogNameByIdx(lidx) );
+	    toload.add( lognm );
     }
-    if ( !lognms.isEmpty() )
+    if ( !toload.isEmpty() )
     {
-	const Well::LoadReqs lreqs( lognms );
+	const Well::LoadReqs lreqs( toload );
 	wd = Well::MGR().get( wd->multiID(), lreqs );
     }
 
-    for ( const auto& lidx : logidx )
-    {
-	if ( !lognms.validIdx(lidx) )
-	    continue;
-	logcurves_[idx]->add( new LogCurve(wkey, lognms.get(lidx)) );
-    }
+    for ( const auto* lognm : lognms )
+	logcurves_[idx]->add( new LogCurve(wkey, *lognm) );
     ,
 )
 

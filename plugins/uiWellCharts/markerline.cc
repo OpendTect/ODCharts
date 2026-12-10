@@ -72,16 +72,9 @@ void MarkerLine::addTo( uiLogChart& logchart, const OD::LineStyle& lstyle,
     if ( !series_ )
 	addMarker( logchart, show_wellnm );
 
-    BufferString callouttxt( markername_ );
-    if ( show_wellnm )
-	callouttxt.add("(").add(wellName()).add(")");
-
-    callouttxt.add(" Depth: %2" );
-
     series_->setLineStyle( lstyle );
     logchart.addSeries( series_ );
     series_->attachAxis( logchart.getZAxis() );
-    series_->setCalloutTxt( callouttxt );
     setZType( logchart.zType(), false );
     logchart.needsRedraw.trigger();
 }
@@ -112,7 +105,7 @@ void MarkerLine::setZType( uiWellCharts::ZType ztype, bool force )
 
     WellData::setZType( ztype, true );
     zpos_ = dahToZ( dah_, ztype );
-    series_->setAll_Y( zpos_ );
+    series_->setValue( zpos_ );
     label_->setAnchor( Geom::PointF(0.f,zpos_), mAlignment(Left,Bottom) );
     label_->updateCB(nullptr);
 }
@@ -137,7 +130,7 @@ void MarkerLine::addMarker( uiLogChart& logchart, bool show_wellnm )
     if ( !valid_ )
 	return;
 
-    series_ = new uiLineSeries();
+    series_ = new uiMarkerLineSeries();
     uiString lblstr;
     if ( show_wellnm )
 	lblstr = tr("%1 (%2)").arg(markername_).arg(wellName());
@@ -145,8 +138,6 @@ void MarkerLine::addMarker( uiLogChart& logchart, bool show_wellnm )
 	lblstr = tr("%1").arg(markername_);
 
     label_ = new uiChartLabel( &logchart, lblstr, series_ );
-    series_->append( 0.f, zpos_ );
-    series_->append( 1.f, zpos_ );
     setZType( ztype_, true );
 }
 

@@ -10,49 +10,181 @@ ________________________________________________________________________
 #include "uichartlabel.h"
 #include "uichart.h"
 #include "uichartseries.h"
+#include "chartutils.h"
 #include "uistring.h"
 
-#include <QChart>
-#include <QGraphicsItem>
-#include <QPainter>
+#include "jkqtmathtext/jkqtmathtext.h"
+#include "jkqtplotter/jkqtpbaseplotter.h"
+#include "jkqtplotter/graphs/jkqtpgeoannotations.h"
 
-#if QT_VERSION < QT_VERSION_CHECK(6,0,0)
-    using namespace QtCharts;
-#endif
+#include <QApplication>
 
-class ODChartLabel : public QGraphicsItem
+
+//! Draws the label text in the axes of its series. Without an axis, the
+//! anchor is a fraction of the plot (0 = left or bottom, 1 = right or top).
+
+class ODChartLabelGraph : public JKQTPGeoText
 {
 public:
-		ODChartLabel(QChart*);
 
-    QRectF	boundingRect() const override;
-    void	paint(QPainter*,
-                      const QStyleOptionGraphicsItem*,QWidget*) override;
-    void	updateGeometry();
-    void	updateTextGeometry();
+ODChartLabelGraph( JKQTBasePlotter* plt, const uiChartSeries* series )
+    : JKQTPGeoText(plt,0.,0.,QString())
+    , series_(series)
+{
+    setTextFontSize( QApplication::font().pointSizeF() );
+}
 
-    QChart*		qchart_;
-    QAbstractSeries*	qseries_ = nullptr;
-    QString		qtext_;
-    QRectF		qtextrect_;
-    QRectF		qrect_;
-    QPointF		qanchor_;
-    QFont		qfont_;
-    Qt::Alignment	align_;
-    QPen		linepen_;
-    QBrush		fill_		= QColor(200,200,200,150);
+
+void setAnchor( const QPointF& anchor, const Alignment& align )
+{
+    anchor_ = anchor;
+    align_ = align;
+}
+
+
+void draw( JKQTPEnhancedPainter& painter ) override
+{
+    const int xref = series_ ? series_->axisRef( OD::Horizontal ) : -1;
+    const int yref = series_ ? series_->axisRef( OD::Vertical ) : -1;
+    setXAxis( sCast(JKQTPCoordinateAxisRef,mMAX(xref,0)) );
+    setYAxis( sCast(JKQTPCoordinateAxisRef,mMAX(yref,0)) );
+    const JKQTPCoordinateAxis* xaxis = getXAxis();
+    const JKQTPCoordinateAxis* yaxis = getYAxis();
+    const double leftpx = parent->getInternalPlotBorderLeft();
+    const double bottompx = parent->getInternalPlotBorderTop() +
+			    parent->getPlotHeight();
+    double xpx = xref < 0 ? leftpx + anchor_.x()*parent->getPlotWidth()
+			  : xaxis->x2p( anchor_.x() );
+    double ypx = yref < 0 ? bottompx - anchor_.y()*parent->getPlotHeight()
+			  : yaxis->x2p( anchor_.y() );
+
+    JKQTMathText* mathtext = parent->getMathText();
+    mathtext->setFontSpecial( getTextFontName() );
+    mathtext->setFontSize( getTextFontSize()*parent->getFontSizeMultiplier() );
+    mathtext->parse( "\\;" + getText() );
+    double width, ascent, descent, strikeoutpos;
+    mathtext->getSizeDetail( painter, width, ascent, descent, strikeoutpos );
+    if ( align_.hPos() == Alignment::HCenter )
+	xpx -= width / 2.;
+    else if ( align_.hPos() == Alignment::Right )
+	xpx -= width;
+
+    if ( align_.vPos() == Alignment::Top )
+	ypx += ascent;
+    else if ( align_.vPos() == Alignment::VCenter )
+	ypx += (ascent-descent) / 2.;
+    else
+	ypx -= descent;
+
+    setP( QPointF(xaxis->p2x(xpx),yaxis->p2x(ypx)) );
+    JKQTPGeoText::draw( painter );
+}
+
+protected:
+
+    const uiChartSeries*	series_;
+    QPointF			anchor_;
+    Alignment			align_ = mAlignment(Left,Bottom);
+};
+
+
+//! Keeps the label text in the chart, like a series
+
+class ODChartLabel : public uiChartSeries
+{
+public:
+
+ODChartLabel( const uiChartSeries* series )
+    : series_(series)
+{
+}
+
+
+~ODChartLabel()
+{
+    detachAllNotifiers();
+    if ( chart_ )
+	chart_->removeSeries( this );
+
+    delete graph_;
+}
+
+
+void initCallBacks() override
+{
+}
+
+
+void setText( const uiString& uistr )
+{
+    const QString text = toJKQTText( uistr.getString().buf() );
+    if ( text == text_ )
+	return;
+
+    text_ = text;
+    requestRedraw();
+    if ( graph_ )
+	graph_->setText( text_ );
+}
+
+
+void setAnchor( const Geom::PointF& pos, const Alignment& align )
+{
+    const QPointF anchor( pos.x_, pos.y_ );
+    if ( anchor == anchor_ && align.uiValue() == align_.uiValue() )
+	return;
+
+    anchor_ = anchor;
+    align_ = align;
+    requestRedraw();
+    if ( graph_ )
+	graph_->setAnchor( anchor_, align_ );
+}
+
+
+void redraw()
+{
+    requestRedraw();
+}
+
+protected:
+
+JKQTPPlotElement* graph() override
+{
+    return graph_;
+}
+
+
+void attachGraph() override
+{
+    JKQTBasePlotter* plt = plotter();
+    if ( !graph_ && plt )
+    {
+	graph_ = new ODChartLabelGraph( plt, series_ );
+	graph_->setText( text_ );
+	graph_->setAnchor( anchor_, align_ );
+	applyStyle();
+    }
+
+    uiChartSeries::attachGraph();
+}
+
+    const uiChartSeries*	series_;
+    ODChartLabelGraph*		graph_ = nullptr;
+				//<! Needs the plotter, made at the first attach
+    QString			text_;
+    QPointF			anchor_;
+    Alignment			align_ = mAlignment(Left,Bottom);
 };
 
 
 uiChartLabel::uiChartLabel( uiChart* chart, const uiString& uistr,
 			    uiChartSeries* series )
-    : odlabel_(new ODChartLabel(chart->getQChart()))
+    : odlabel_(new ODChartLabel(series))
 {
     setText( uistr );
-    odlabel_->qseries_ = series ? series->getQSeries() : nullptr;
-
-    mAttachCB( chart->plotAreaChanged, uiChartLabel::updateCB );
-    mAttachCB( chart->needsRedraw, uiChartLabel::updateCB );
+    if ( chart )
+	chart->addSeries( odlabel_ );
 }
 
 
@@ -65,86 +197,23 @@ uiChartLabel::~uiChartLabel()
 
 void uiChartLabel::show( bool yn )
 {
-    yn ? odlabel_->show() : odlabel_->hide();
+    odlabel_->setVisible( yn );
 }
 
 
 void uiChartLabel::setText( const uiString& uistr )
 {
-    uistr.fillQString( odlabel_->qtext_ );
-    odlabel_->updateTextGeometry();
+    odlabel_->setText( uistr );
 }
 
 
 void uiChartLabel::setAnchor( Geom::PointF pos, Alignment all )
 {
-    const QPointF qp( qreal(pos.x_), qreal(pos.y_) );
-    odlabel_->qanchor_ = qp;
-    odlabel_->align_ = sCast(Qt::AlignmentFlag,all.uiValue());
+    odlabel_->setAnchor( pos, all );
 }
 
 
 void uiChartLabel::updateCB( CallBacker* )
 {
-    odlabel_->updateGeometry();
-}
-
-
-// ODCChartLabel
-ODChartLabel::ODChartLabel( QChart* qchart )
-    : QGraphicsItem(qchart)
-    , qchart_(qchart)
-    , linepen_(QBrush(Qt::black),1)
-{
-    setZValue( 10 );
-}
-
-
-QRectF ODChartLabel::boundingRect() const
-{
-    const QPointF qp = qchart_->mapToPosition( qanchor_, qseries_ );
-    QPointF anchor = mapFromParent( qp );
-    QRectF rect;
-    rect.setLeft( qMin(qrect_.left(),anchor.x()) );
-    rect.setRight( qMax(qrect_.right(),anchor.x()) );
-    rect.setTop( qMin(qrect_.top(),anchor.y()) );
-    rect.setBottom( qMax(qrect_.bottom(),anchor.y()) );
-    return rect;
-}
-
-
-void ODChartLabel::paint( QPainter* painter,
-			  const QStyleOptionGraphicsItem* option,
-			  QWidget* widget )
-{
-    Q_UNUSED( option )
-    Q_UNUSED( widget )
-    painter->setClipRect( mapRectFromParent(qchart_->plotArea()) );
-    painter->drawText( qtextrect_, qtext_ );
-}
-
-
-void ODChartLabel::updateGeometry()
-{
-    prepareGeometryChange();
-    const float shiftX = align_ & Qt::AlignLeft ? 0.f :
-			 align_ & Qt::AlignHCenter ? -qrect_.width()/2 :
-						     -qrect_.width();
-    const float shiftY = align_ & Qt::AlignTop ? 0.f :
-			 align_ & Qt::AlignVCenter ? -qrect_.height()/2 :
-						     -qrect_.height();
-    const QPointF qp = qchart_->mapToPosition( qanchor_, qseries_ );
-
-     setPos( qp + QPointF(shiftX,shiftY) );
-}
-
-
-void ODChartLabel::updateTextGeometry()
-{
-    QFontMetrics metrics( qfont_ );
-    qtextrect_ = metrics.boundingRect( QRect(0,0,150,150), Qt::AlignLeft,
-				       qtext_ );
-    qtextrect_.translate( 1, 1 );
-    prepareGeometryChange();
-    qrect_ = qtextrect_.adjusted( -1, -1, 1, 1 );
+    odlabel_->redraw();
 }

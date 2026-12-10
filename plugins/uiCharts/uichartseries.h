@@ -15,22 +15,17 @@ ________________________________________________________________________
 #include "draw.h"
 #include "enums.h"
 #include "geometry.h"
+#include "odcommonenums.h"
+#include "typeset.h"
 #include "uistring.h"
 
-#if QT_VERSION < x060000
-    using namespace QtCharts;
-#endif
-
-class uiCallout;
+class uiChart;
 class uiChartAxis;
-class i_xySeriesMsgHandler;
-
-namespace OD		{ class LineStyle; }
-class QAbstractSeries;
-class QAreaSeries;
-class QLineSeries;
-class QScatterSeries;
-class QXYSeries;
+class JKQTBasePlotter;
+class JKQTPDatastore;
+class JKQTPGeoInfiniteLine;
+class JKQTPPlotElement;
+class JKQTPXYGraph;
 
 
 mExpClass(uiCharts) uiChartSeries : public CallBacker
@@ -39,6 +34,8 @@ public:
     virtual			~uiChartSeries();
 
     void			attachAxis(uiChartAxis*);
+    int				axisRef(OD::Orientation) const;
+				//<! -1 when no axis of this orientation
     BufferString		name() const;
     void			setName(const char*);
 
@@ -47,12 +44,32 @@ public:
 
     virtual void		initCallBacks() = 0;
 
-    QAbstractSeries*		getQSeries();
-
 protected:
-				uiChartSeries(QAbstractSeries*);
+				uiChartSeries(bool graphatbottom=false);
+				//<! At the bottom: drawn below the other graphs
 
-    QAbstractSeries*		qabstractseries_;
+    virtual void		attachTo(uiChart*);
+    virtual void		detach();
+    virtual void		attachGraph();
+    virtual void		detachGraph();
+    virtual JKQTPPlotElement*	graph();
+    virtual void		makeGraph()			{}
+    virtual void		clearGraph()			{}
+    virtual void		applyStyle();
+    virtual void		applyName();
+    virtual void		applyVisibility();
+    virtual void		applyAxes();
+    void			styleChanged();
+    JKQTBasePlotter*		plotter() const;
+    void			requestRedraw();
+
+    BufferString		name_;
+    bool			visible_ = true;
+    const bool			graphatbottom_;
+    ObjectSet<uiChartAxis>	axes_;
+    uiChart*			chart_ = nullptr;
+
+    friend class		uiChart;
 };
 
 
@@ -75,6 +92,9 @@ public:
     bool		isEmpty() const;
     bool		validIdx(int) const;
     void		setCalloutTxt(const char*,int nrdecx=2,int nrdecy=2);
+    bool		calloutsEnabled() const;
+    BufferString	getCalloutText(double x,double y) const;
+			//<! Value lines of the callout, one per line
 
     void		setPointLabelsVisible(bool yn);
     void		setPointLabelsFormat(const char* fmt);
@@ -88,19 +108,35 @@ public:
     CNotifier<uiXYChartSeries,const Geom::PointF&>	hoverOff;
 
 protected:
-			uiXYChartSeries(QXYSeries*);
+			uiXYChartSeries();
 
-    void		showCallout(CallBacker*);
-    void		hideCallout(CallBacker*);
+    BufferString	calloutTitle() const;
 
-    QXYSeries*			qxyseries_ = nullptr;
-    uiCallout*			callout_ = nullptr;
-    BufferString		callouttxt_;
-    int				nrdecx_ = 2;
-    int				nrdecy_ = 2;
+    void		attachTo(uiChart*) override;
+    JKQTPPlotElement*	graph() override;
+    void		makeGraph() override;
+    void		clearGraph() override;
+    void		applyName() override;
+    virtual JKQTPXYGraph*	createGraph() const = 0;
+    JKQTPDatastore&	store();
+    const JKQTPDatastore&	store() const;
+    void		moveColumns(JKQTPDatastore& from,JKQTPDatastore& to);
+    void		copyPointsFrom(const uiXYChartSeries&);
+    void		dataChanged();
 
-private:
-    i_xySeriesMsgHandler*	msghandler_ = nullptr;
+    JKQTPDatastore&	ownstore_;
+    size_t		xcol_ = 0;
+    size_t		ycol_ = 0;
+    JKQTPXYGraph*	graph_ = nullptr;
+    bool		calloutsenabled_ = false;
+    BufferString	callouttxt_;
+    int			nrdecx_ = 2;
+    int			nrdecy_ = 2;
+    bool		pointlabelsvisible_ = false;
+    BufferString	pointlabelsformat_;
+
+    friend class	uiAreaSeries;
+    friend class	ODChartFillx;
 };
 
 
@@ -121,10 +157,14 @@ public:
 
     void		copyPoints(const uiLineSeries&);
 
-    QLineSeries*	getQLineSeries();
-
 protected:
-    QLineSeries*		qlineseries_;
+    JKQTPXYGraph*	createGraph() const override;
+    void		applyStyle() override;
+    void		applyLineStyle();
+    void		applyPointStyle();
+
+    OD::LineStyle		linestyle_;
+    bool			pointsvisible_ = false;
     OD::LineStyle::Type		savedlinetype_ = OD::LineStyle::Solid;
 };
 
@@ -150,10 +190,15 @@ public:
 
     void		copyPoints(const uiScatterSeries&);
 
-    QScatterSeries*	getQScatterSeries();
-
 protected:
-    QScatterSeries*	qscatterseries_;
+    JKQTPXYGraph*	createGraph() const override;
+    void		applyStyle() override;
+    void		applyMarkerStyle();
+
+    MarkerShape		shape_ = Circle;
+    OD::Color		color_ = OD::Color::Black();
+    OD::Color		bordercolor_ = OD::Color::Black();
+    float		markersize_ = 5.f;
 };
 
 
@@ -161,6 +206,7 @@ mExpClass(uiCharts) uiAreaSeries : public uiChartSeries
 {
 public:
 			uiAreaSeries(uiLineSeries*, uiLineSeries* lwr=nullptr);
+			//<! Takes ownership of the line series
 			~uiAreaSeries();
 
     void		setBorderStyle(const OD::LineStyle&,
@@ -183,11 +229,48 @@ public:
 
     void		initCallBacks() override;
 
-    QAreaSeries*	getQAreaSeries();
+protected:
+    JKQTPPlotElement*	graph() override;
+    void		makeGraph() override;
+    void		clearGraph() override;
+    void		applyStyle() override;
+    void		applyVisibility() override;
+    void		applyAxes() override;
+    void		applyColor();
+    void		applyColumns();
+
+    uiLineSeries*		upperseries_;
+    uiLineSeries*		lowerseries_;
+    JKQTPXYGraph*		graph_ = nullptr;
+    OD::Color			color_ = OD::Color::NoColor();
+};
+
+
+//! Horizontal line over the whole plot width at one value of its vertical axis
+
+mExpClass(uiCharts) uiMarkerLineSeries : public uiChartSeries
+{
+public:
+			uiMarkerLineSeries();
+			~uiMarkerLineSeries();
+
+    void		setValue(float);
+    float		value() const;
+
+    void		setLineStyle(const OD::LineStyle&,bool usetransp=false);
+    OD::LineStyle	lineStyle() const;
+
+    void		initCallBacks() override;
 
 protected:
-    QAreaSeries*		qareaseries_;
-    uiLineSeries*		upperseries_ = nullptr;
-    uiLineSeries*		lowerseries_ = nullptr;
-    OD::LineStyle::Type		savedlinetype_ = OD::LineStyle::Solid;
+    JKQTPPlotElement*	graph() override;
+    void		makeGraph() override;
+    void		clearGraph() override;
+    void		applyStyle() override;
+    void		applyValue();
+    void		applyLineStyle();
+
+    JKQTPGeoInfiniteLine*	graph_ = nullptr;
+    float			value_ = 0.f;
+    OD::LineStyle		linestyle_;
 };

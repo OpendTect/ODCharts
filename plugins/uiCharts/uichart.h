@@ -17,15 +17,14 @@ ________________________________________________________________________
 #include "geometry.h"
 #include "odcommonenums.h"
 
-#if QT_VERSION < x060000
-    using namespace QtCharts;
-#endif
-
-class ODChart;
-class QChart;
 class uiChartAxis;
 class uiChartSeries;
 class i_chartMsgHandler;
+class JKQTBasePlotter;
+class JKQTPCoordinateAxis;
+class JKQTPDatastore;
+class JKQTPlotter;
+class Timer;
 
 mExpClass(uiCharts) uiChart : public CallBacker
 {
@@ -60,17 +59,59 @@ public:
     void			setTitleBold(bool);
     BufferString		title() const;
 
-    QChart*			getQChart();
-
     Notifier<uiChart>		plotAreaChanged;
     Notifier<uiChart>		needsRedraw;
 
 protected:
-    ODChart*			odchart_;
     ObjectSet<uiChartAxis>	axes_;
+    ObjectSet<uiChartSeries>	series_;
+    JKQTPDatastore&		datastore_;
+    JKQTPlotter*		plotwidget_ = nullptr;
+    JKQTBasePlotter*		plotter_ = nullptr;
 
     void			axisRangeChgCB(CallBacker*);
+    void			attachPlotter(JKQTPlotter&);
+    void			detachPlotter();
+    void			applySettings();
+    void			seriesDataChanged();
+    void			seriesStyleChanged();
+    void			requestRedraw();
+				//<! One redraw when back in the event loop
+    void			redrawTimerCB(CallBacker*);
+    void			attachAxisToPlotter(uiChartAxis&);
+    bool			isAxisRefUsed(OD::Orientation,int ref) const;
+    void			getJKAxes(const uiChartSeries*,
+					  JKQTPCoordinateAxis*& xaxis,
+					  JKQTPCoordinateAxis*& yaxis) const;
+    void			setRangeFixed(bool hor,bool ver);
+				//<! Axes the mouse may not zoom or pan
+    bool			isRangeFixed(OD::Orientation) const;
+    void			zoomChangedInPlot();
+				//<! After the user zoomed or panned
+
+    friend class		i_chartMsgHandler;
+    friend class		uiChartView;
+    friend class		uiChartAxis;
+    friend class		uiChartSeries;
+    friend class		uiXYChartSeries;
 
 private:
-    i_chartMsgHandler*		msghandler_;
+    void			applyTitle();
+    void			applyLegend();
+    void			applyLegendPos();
+    void			applyMargins();
+    void			applyBackground();
+
+    i_chartMsgHandler*		msghandler_ = nullptr;
+    Timer&			redrawtimer_;
+    bool			redrawpending_ = false;
+    bool			fixedhor_ = false;
+    bool			fixedver_ = false;
+    BufferString		title_;
+    bool			titlebold_ = false;
+    OD::Color			bgcolor_ = OD::Color::White();
+    bool			legendvisible_ = true;
+    OD::Edge			legendpos_ = OD::Edge::Top;
+    Geom::RectI			margins_;
+    Geom::RectF			plotarea_;
 };
