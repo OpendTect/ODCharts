@@ -36,6 +36,17 @@ static void applyPrintfFormat( JKQTPCoordinateAxis& jkaxis, const char* fmt )
 }
 
 
+static QString formatTickLabel( const char* fmt, double val )
+{
+    BufferString format( fmt );
+    if ( format.isEmpty() )
+	return QString::number( val );
+
+    format.replace( "%d", "%.0f" );
+    return QString::asprintf( format.buf(), val );
+}
+
+
 uiChartAxis::uiChartAxis( AxisType type )
     : rangeChanged(this)
     , type_(type)
@@ -490,6 +501,8 @@ void uiChartAxis::applyLine()
     QColor qcol;
     toQColor( qcol, linestyle_.color_, true );
     jkaxis_->setAxisColor( qcol );
+    jkaxis_->setTickColor( qcol );
+    jkaxis_->setMinorTickColor( qcol );
     jkaxis_->setLineWidth(
 		uiMain::getNrPointsFromPixels(linestyle_.width_) );
 }
@@ -664,25 +677,52 @@ void uiValueAxis::applyRange()
 
 void uiValueAxis::applyTicks()
 {
+    if ( !jkaxis_ )
+	return;
+
+    jkaxis_->clearAxisTickLabels();
     Interval<float> rg( range_ );
     rg.sort();
-    if ( !jkaxis_ || ticktype_ != TicksFixed || tickcount_ < 2 ||
+    if ( ticktype_ != TicksFixed || tickcount_ < 2 ||
 	 mIsZero(rg.width(),mDefEpsF) )
     {
 	uiChartAxis::applyTicks();
 	return;
     }
 
-    jkaxis_->setAutoAxisSpacing( false );
-    jkaxis_->setUserTickSpacing( rg.width() / (tickcount_-1) );
-    jkaxis_->setMinorTicks( mMAX(minortickcount_,0) );
+    const JKQTPCoordinateAxisStyle& style = jkaxis_->getCurrentAxisStyle();
+    const double ticklen = mMAX(style.tickInsideLength,
+				style.tickOutsideLength);
+    jkaxis_->setTickOutsideLength( ticklen );
+    jkaxis_->setTickInsideLength( 0 );
+    const int nrminor = axisref_==JKQTPPrimaryAxis ? mMAX(minortickcount_,0)
+						    : 0;
+    const double majorstep = double(rg.width()) / (tickcount_-1);
+    const double minorstep = majorstep / (nrminor+1);
+    for ( int imajor=0; imajor<tickcount_; imajor++ )
+    {
+	const double majorpos = imajor==tickcount_-1
+			      ? double(rg.stop_)
+			      : rg.start_ + imajor*majorstep;
+	jkaxis_->addAxisTickLabel( majorpos,
+				   formatTickLabel(labelformat_,majorpos) );
+	if ( imajor==tickcount_-1 )
+	    break;
+
+	for ( int iminor=1; iminor<=nrminor; iminor++ )
+	    jkaxis_->addAxisTickLabel( majorpos + iminor*minorstep, QString() );
+    }
 }
 
 
 void uiValueAxis::applyLabelFormat()
 {
-    if ( jkaxis_ )
-	applyPrintfFormat( *jkaxis_, labelformat_ );
+    if ( !jkaxis_ )
+	return;
+
+    applyPrintfFormat( *jkaxis_, labelformat_ );
+    if ( ticktype_ == TicksFixed )
+	applyTicks();
 }
 
 
