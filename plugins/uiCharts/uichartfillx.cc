@@ -133,9 +133,6 @@ bool getBrush( QBrush& brush )
 {
     if ( fillx_.filltype_ == uiChartFillx::ColorFill )
     {
-	if ( fillx_.color_ == OD::Color::NoColor() )
-	    return false;
-
 	QColor qcol;
 	toQColor( qcol, fillx_.color_ );
 	brush = QBrush( qcol );
