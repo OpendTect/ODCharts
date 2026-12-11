@@ -5,7 +5,7 @@ Open-source plugins for OpendTect for creating nice plots.
 ### Dependencies
 | BRANCH | DEPENDENCIES (source code) |
 | -------------| ----------------- |
-| main | [OpendTect main branch](https://github.com/OpendTect/OpendTect/tree/main), [JKQtPlotter v5.0.0-beta2](https://github.com/jkriege2/JKQtPlotter) (fetched and built by CMake) |
+| main | [OpendTect main branch](https://github.com/OpendTect/OpendTect/tree/main), [JKQtPlotter v5.0.0-beta2](https://github.com/jkriege2/JKQtPlotter) (prebuilt static install, set `JKQTPLOTTER_ROOT`) |
 | charts8.0 | [OpendTect od8.0 branch](https://github.com/OpendTect/OpendTect/tree/od8.0), [QtCharts 6.8.3](https://dgbearthsciences.sharefile.com/public/share/web-seacb4116ba9c448f856a778aacefd406) | 
 | charts7.0 | [Opendtect od7.0 branch](https://github.com/OpendTect/OpendTect/tree/od7.0), [QtCharts 5.15.2](https://dgbearthsciences.sharefile.com/public/share/web-sf9ca427a11964fb9b4bc5a5c2236f4ea) |
 
@@ -14,7 +14,7 @@ Open-source plugins for OpendTect for creating nice plots.
 
 The `pixi.toml` workspace builds the plugins against an OpendTect checkout that
 was itself built with pixi. In that setup Qt and the compiler come from the
-OpendTect pixi environment. JKQtPlotter is fetched and built by CMake.
+OpendTect pixi environment. JKQtPlotter must be installed first; pass its installation folder with `-D JKQTPLOTTER_ROOT=<path>`.
 
 ### Prerequisites
 
