@@ -5,6 +5,13 @@
 #________________________________________________________________________
 #
 
+if ( NOT TARGET uiCharts )
+    get_filename_component( OD_MODULE_NAME ${CMAKE_CURRENT_SOURCE_DIR} NAME )
+    list( REMOVE_ITEM DGB_PLUGINS ${OD_MODULE_NAME} )
+    set( DGB_PLUGINS ${DGB_PLUGINS} PARENT_SCOPE )
+    return()
+endif()
+
 set( OD_MODULE_DEPS uiCharts uiWell )
 set( CMAKE_FOLDER "OpendTect Pro" )
 set( OD_IS_PLUGIN yes )

@@ -21,6 +21,13 @@ set( OD_MODULE_SOURCES
 )
 
 include( "${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/ODJKQtPlotterUtils.cmake" )
-OD_SETUP_JKQTPLOTTER()
+OD_USE_JKQTPLOTTER()
+
+if ( NOT TARGET ODCharts::JKQTPlotter )
+    get_filename_component( OD_MODULE_NAME ${CMAKE_CURRENT_SOURCE_DIR} NAME )
+    list( REMOVE_ITEM DGB_PLUGINS ${OD_MODULE_NAME} )
+    set( DGB_PLUGINS ${DGB_PLUGINS} PARENT_SCOPE )
+    return()
+endif()
 
 OD_INIT_MODULE()
