@@ -303,27 +303,25 @@ void uiChartView::applyZoomStyle()
 
 OD::ButtonState uiChartView::mouseButton() const
 {
-    if ( odchartview_->lastmousebut_ & OD::LeftButton ||
-	 odchartview_->lastmousebut_ & OD::MidButton ||
-	 odchartview_->lastmousebut_ & OD::RightButton )
-	return (OD::ButtonState) odchartview_->lastmousebut_;
-
-    return OD::NoButton;
+    switch ( odchartview_->lastmousebut_ )
+    {
+	case Qt::LeftButton:	return OD::LeftButton;
+	case Qt::MiddleButton:	return OD::MidButton;
+	case Qt::RightButton:	return OD::RightButton;
+	default:		return OD::NoButton;
+    }
 }
 
 
 OD::ButtonState uiChartView::keyModifier() const
 {
-    if ( odchartview_->lastkeymod_ == Qt::ShiftModifier )
-	return OD::ShiftButton;
-    if ( odchartview_->lastkeymod_ == Qt::ControlModifier )
-	return OD::ControlButton;
-    if ( odchartview_->lastkeymod_ == Qt::MetaModifier )
-	return OD::MetaButton;
-    if ( odchartview_->lastkeymod_ == Qt::AltModifier )
-	return OD::AltButton;
-    if ( odchartview_->lastkeymod_ == Qt::KeypadModifier )
-	return OD::Keypad;
-
-    return OD::NoButton;
+    switch ( Qt::KeyboardModifier(int(odchartview_->lastkeymod_)) )
+    {
+	case Qt::ShiftModifier:		return OD::ShiftButton;
+	case Qt::ControlModifier:	return OD::ControlButton;
+	case Qt::MetaModifier:		return OD::MetaButton;
+	case Qt::AltModifier:		return OD::AltButton;
+	case Qt::KeypadModifier:	return OD::Keypad;
+	default:			return OD::NoButton;
+    }
 }
