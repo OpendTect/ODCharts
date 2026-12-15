@@ -52,6 +52,9 @@ public:
     void			removeSeries(uiChartSeries*);
     void			setAcceptHoverEvents(bool);
     void			setBackgroundColor(const OD::Color&);
+    void			setBottomLine(bool yn);
+				//<! Line along the bottom of the plot area
+    bool			hasBottomLine() const	{ return bottomline_; }
     void			setMargins(int l,int t,int r,int b);
     void			setPlotArea(const Geom::RectF&);
     void			setTitle(const char*);
@@ -111,6 +114,7 @@ private:
     bool			titlebold_ = false;
     OD::Color			bgcolor_ = OD::Color::White();
     bool			legendvisible_ = true;
+    bool			bottomline_ = false;
     OD::Edge			legendpos_ = OD::Edge::Top;
     Geom::RectI			margins_;
     int				framewidth_ = 0;

@@ -32,6 +32,7 @@ uiLogChart::uiLogChart( uiWellCharts::ZType ztype, uiWellCharts::Scale scale )
     , scale_(scale)
 {
     makeZaxis();
+    setBottomLine( true );
     mAttachCB( zaxis_->rangeChanged, uiLogChart::zRangeChgCB );
     mAttachCB( logChange, uiLogChart::zRangeChgCB );
 }

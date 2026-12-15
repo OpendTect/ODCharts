@@ -492,6 +492,8 @@ void uiLogViewTable::removeTrackCB( CallBacker* )
     if ( size()==0 || selected_==-1 )
 	return;
 
+    auto* logview = getLogView( selected_ );
+    mDetachCB( logview->mousePress, uiLogViewTable::viewPressCB );
     auto* logchart = getLogChart( selected_ );
     mDetachCB( logchart->logChange, uiLogViewTable::updatePrimaryChartCB );
     mDetachCB( logchart->plotAreaChanged, uiLogViewTable::alignTopCB );
@@ -506,12 +508,14 @@ void uiLogViewTable::removeTrackCB( CallBacker* )
 void uiLogViewTable::trackaddCB( CallBacker* )
 {
     addViewer( logviews_->currentCol() );
+    logviews_->setColumnResizeMode( uiTable::Stretch );
     selectView( logviews_->currentCol() );
 }
 
 
 void uiLogViewTable::trackremoveCB( CallBacker* )
 {
+    logviews_->setColumnResizeMode( uiTable::Stretch );
     updatePrimaryZrangeCB( nullptr );
     updatePrimaryChartCB( nullptr );
 }
@@ -525,6 +529,23 @@ void uiLogViewTable::colSelectCB( CallBacker* cb )
     else
 	selectView( col );
 }
+
+
+void uiLogViewTable::viewPressCB( CallBacker* cb )
+{
+    mCBCapsuleUnpackWithCaller(const Geom::PointF&,pos,cber,cb);
+    for ( int col=0; col<size(); col++ )
+    {
+	if ( getLogView(col)!=cber )
+	    continue;
+
+	if ( col!=selected_ )
+	    setCurrentView( col );
+
+	return;
+    }
+}
+
 
 void uiLogViewTable::updatePrimaryChartCB( CallBacker* cb )
 {
@@ -629,6 +650,13 @@ void uiLogViewTable::addViewer( int col )
     if ( validIdx(col) && logviews_->getCellObject(addcell) )
 	logviews_->clearCellObject( addcell );
 
+    const uiLogChart* sibling = nullptr;
+    for ( int idx=0; idx<size() && !sibling; idx++ )
+    {
+	if ( idx!=col )
+	    sibling = getLogChart( idx );
+    }
+
     auto* vwr = new uiLogView( nullptr, "viewer" );
     auto* chart = new uiLogChart;
     if ( primaryzrange_.isUdf() )
@@ -636,6 +664,12 @@ void uiLogViewTable::addViewer( int col )
 
     chart->setZRange( primaryzrange_ );
     vwr->setChart( chart );
+    if ( sibling )
+    {
+	chart->setZType( sibling->zType() );
+	chart->setExtraZTypes( sibling->extraZTypes() );
+    }
+
     vwr->setLogViewTable( this );
     chart->displayLegend( false );
     chart->setMargins( 0, 0, 0, 0 );
@@ -645,6 +679,7 @@ void uiLogViewTable::addViewer( int col )
     if ( showtools_ )
 	addTools( col );
 
+    mAttachCB( vwr->mousePress, uiLogViewTable::viewPressCB );
     mAttachCB( chart->logChange, uiLogViewTable::updatePrimaryChartCB );
     mAttachCB( chart->plotAreaChanged, uiLogViewTable::alignTopCB );
     mAttachCB( chart->getZAxis()->rangeChanged, uiLogViewTable::zRangeChangeCB );

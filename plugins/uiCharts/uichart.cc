@@ -306,7 +306,7 @@ void uiChart::applyMargins()
     plotter_->setPlotBorder( margins_.left() + framewidth_,
 			     margins_.right() + overhang + framewidth_,
 			     margins_.top() + overhang/2 + framewidth_,
-			     margins_.bottom() + framewidth_ );
+			     margins_.bottom() + overhang/2 + framewidth_ );
 }
 
 
@@ -518,6 +518,17 @@ void uiChart::setBackgroundColor( const OD::Color& col )
 
     bgcolor_ = col;
     applyBackground();
+}
+
+
+void uiChart::setBottomLine( bool yn )
+{
+    if ( bottomline_ == yn )
+	return;
+
+    bottomline_ = yn;
+    if ( plotwidget_ )
+	plotwidget_->update();
 }
 
 

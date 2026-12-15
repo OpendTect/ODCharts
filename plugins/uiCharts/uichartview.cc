@@ -63,6 +63,21 @@ protected:
 void ODChartView::paintEvent( QPaintEvent* ev )
 {
     JKQTPlotter::paintEvent( ev );
+    const uiChart* chart = handle_.chart();
+    if ( chart && chart->hasBottomLine() )
+    {
+	const JKQTBasePlotter* plotter = getConstplotter();
+	const double mag = getMagnification();
+	const double left = plotter->getInternalPlotBorderLeft() * mag;
+	const double right = left + plotter->getPlotWidth() * mag;
+	const double plotbottom = plotter->getInternalPlotBorderTop() +
+				  plotter->getPlotHeight();
+	const double bottom = getPlotYOffset() + plotbottom * mag;
+	QPainter linepainter( this );
+	linepainter.setPen( QPen(palette().color(QPalette::WindowText),1) );
+	linepainter.drawLine( QPointF(left,bottom), QPointF(right,bottom) );
+    }
+
     if ( framewidth_ < 1 )
 	return;
 
@@ -167,6 +182,9 @@ void ODChartView::mousePressEvent( QMouseEvent* ev )
     lastmousebut_ = ev->button();
     lastkeymod_ = ev->modifiers();
     handle_.mousePress.trigger( Geom::PointF(ev->pos().x(), ev->pos().y()) );
+    if ( mouseDragMarkers.isEmpty() )
+	redrawPlot();
+
     QMouseEvent zoomev = getZoomEvent( *ev, true );
     JKQTPlotter::mousePressEvent( &zoomev );
     applyCursor( ev->buttons() );
