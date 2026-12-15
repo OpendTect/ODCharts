@@ -456,6 +456,18 @@ void uiLogViewTable::setZDomain( uiWellCharts::ZType ztyp )
 }
 
 
+void uiLogViewTable::setExtraZTypes(
+				const TypeSet<uiWellCharts::ZType>& ztypes )
+{
+    for ( int idx=0; idx<size(); idx++ )
+    {
+	uiLogChart* lchart = getLogChart( idx );
+	if ( lchart )
+	    lchart->setExtraZTypes( ztypes );
+    }
+}
+
+
 void uiLogViewTable::selectCB( CallBacker* )
 {
     selectView( logviews_->currentCol() );

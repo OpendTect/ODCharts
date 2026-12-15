@@ -22,6 +22,7 @@ ________________________________________________________________________
 #include "separstr.h"
 #include "survinfo.h"
 #include "unitofmeasure.h"
+#include "welltrack.h"
 
 
 uiLogChart::uiLogChart( uiWellCharts::ZType ztype, uiWellCharts::Scale scale )
@@ -31,11 +32,14 @@ uiLogChart::uiLogChart( uiWellCharts::ZType ztype, uiWellCharts::Scale scale )
     , scale_(scale)
 {
     makeZaxis();
+    mAttachCB( zaxis_->rangeChanged, uiLogChart::zRangeChgCB );
+    mAttachCB( logChange, uiLogChart::zRangeChgCB );
 }
 
 
 uiLogChart::~uiLogChart()
 {
+    detachAllNotifiers();
     deepErase( logcurves_ );
     deepErase( markers_ );
 }
@@ -287,6 +291,7 @@ void uiLogChart::setZType( uiWellCharts::ZType ztype, bool force )
 
     logChange.trigger();
     markerChange.trigger();
+    updateExtraZAxes();
 }
 
 
@@ -314,16 +319,138 @@ void uiLogChart::setZRange( float minz, float maxz )
 }
 
 
-void uiLogChart::updateZAxisTitle()
+BufferString uiLogChart::zAxisTitle( uiWellCharts::ZType ztype ) const
 {
-    BufferString axtitle( uiWellCharts::toString(ztype_) );
+    BufferString axtitle( uiWellCharts::toString(ztype) );
     axtitle.addSpace();
-    if ( ztype_==uiWellCharts::ZType::TWT )
+    if ( ztype==uiWellCharts::ZType::TWT )
 	axtitle.add( UnitOfMeasure::surveyDefTimeUnitAnnot(true,true) );
     else
 	axtitle.add( UnitOfMeasure::surveyDefDepthUnitAnnot(true,true) );
 
-    zaxis_->setTitleText( axtitle );
+    return axtitle;
+}
+
+
+void uiLogChart::updateZAxisTitle()
+{
+    zaxis_->setTitleText( zAxisTitle(ztype_) );
+}
+
+
+void uiLogChart::addExtraZAxis( uiWellCharts::ZType ztype )
+{
+    auto* axis = new uiValueAxis;
+    axis->setReverse( zaxis_->reversed() );
+    axis->setGridLineVisible( false );
+    axis->setMinorGridLineVisible( false );
+    addAxis( axis, OD::Right );
+    mAttachCB( axis->rangeChanged, uiLogChart::zRangeChgCB );
+    extrazaxes_ += axis;
+    extraztypes_ += ztype;
+    updateExtraZAxis( *axis, ztype );
+}
+
+
+void uiLogChart::removeExtraZAxes()
+{
+    for ( auto* axis : extrazaxes_ )
+    {
+	mDetachCB( axis->rangeChanged, uiLogChart::zRangeChgCB );
+	removeAxis( axis );
+	delete axis;
+    }
+
+    extrazaxes_.erase();
+    extraztypes_.erase();
+}
+
+
+void uiLogChart::setExtraZTypes( const TypeSet<uiWellCharts::ZType>& ztypes )
+{
+    if ( ztypes == extraztypes_ )
+	return;
+
+    removeExtraZAxes();
+    for ( const auto ztype : ztypes )
+	addExtraZAxis( ztype );
+}
+
+
+void uiLogChart::updateExtraZAxes()
+{
+    for ( int idx=0; idx<extrazaxes_.size(); idx++ )
+	updateExtraZAxis( *extrazaxes_[idx], extraztypes_[idx] );
+}
+
+
+void uiLogChart::updateExtraZAxis( uiValueAxis& axis,
+				   uiWellCharts::ZType ztype )
+{
+    Interval<float> rg( zaxis_->range() );
+    rg.sort();
+    axis.setRange( rg.start_, rg.stop_ );
+    BufferString title = zAxisTitle( ztype );
+    TypeSet<float> pos;
+    BufferStringSet labels;
+    const LogCurve* refwell = logcurves_.isEmpty() ? nullptr
+						   : logcurves_.first();
+    if ( refwell )
+    {
+	title.add( " - " ).add( refwell->wellName() );
+	const ConstRefMan<Well::Data> wd = refwell->getWD();
+	Interval<float> labelrg = Interval<float>::udf();
+	if ( wd && !wd->track().isEmpty() )
+	{
+	    labelrg = refwell->dahToZ( wd->track().dahRange(), ztype_ );
+	    if ( !labelrg.isUdf() )
+	    {
+		labelrg.sort();
+		labelrg.limitTo( rg );
+	    }
+	}
+
+	const bool hasrg = !labelrg.isUdf();
+	const float startdah = hasrg ? refwell->zToDah( labelrg.start_, ztype_ )
+				     : mUdf(float);
+	const float stopdah = hasrg ? refwell->zToDah( labelrg.stop_, ztype_ )
+				    : mUdf(float);
+	const float zstart = refwell->dahToZ( startdah, ztype );
+	const float zstop = refwell->dahToZ( stopdah, ztype );
+	if ( !mIsUdf(zstart) && !mIsUdf(zstop) )
+	{
+	    const int nrticks = 8;
+	    const float step = (zstop-zstart) / (nrticks-1);
+	    for ( int idx=0; idx<nrticks; idx++ )
+	    {
+		const bool islast = idx==nrticks-1;
+		const float zval = islast ? zstop : zstart + idx*step;
+		float zpos = labelrg.start_;
+		if ( islast )
+		    zpos = labelrg.stop_;
+		else if ( idx>0 )
+		{
+		    const float dah = refwell->zToDah( zval, ztype );
+		    zpos = refwell->dahToZ( dah, ztype_ );
+		    if ( mIsUdf(zpos) )
+			continue;
+		}
+
+		pos += zpos;
+		labels.add( toString(mNINT32(zval)) );
+	    }
+	}
+    }
+
+    axis.setTitleText( title );
+    axis.setLabelsVisible( !pos.isEmpty() );
+    axis.setTickPositions( pos, labels );
+}
+
+
+void uiLogChart::zRangeChgCB( CallBacker* )
+{
+    updateExtraZAxes();
 }
 
 
@@ -465,13 +592,12 @@ void uiLogChart::setZShift( float zshift )
 {
     const float rngshift = zshift - zshift_;
     zshift_ = zshift;
-    Interval<float> zrange = zaxis_->getAxisLimits();
-    zrange.shift( rngshift );
-    zaxis_->setAxisLimits( zrange, false );
-
-    zrange = zaxis_->range();
+    Interval<float> zrange = zaxis_->range();
     zrange.shift( rngshift );
     zrange.sort();
+    Interval<float> zlimits = zaxis_->getAxisLimits();
+    zlimits.shift( rngshift );
+    zaxis_->setAxisLimits( zlimits, false );
     zaxis_->setRange( zrange.start_, zrange.stop_ );
 }
 
@@ -497,6 +623,11 @@ void uiLogChart::fillPar( IOPar& iop ) const
     iop.set( sKey::ZMinorGrid(), zfms );
     zaxis_->getMinorGridStyle().toString( lsstr );
     iop.set( sKey::ZMinorGridStyle(), lsstr );
+    TypeSet<int> extraz;
+    for ( const auto ztype : extraztypes_ )
+	extraz += int(ztype);
+
+    iop.set( sKey::ExtraZTypes(), extraz );
 
     int nitems = logcurves_.size();
     iop.set( sKey::NrItems(), nitems );
@@ -576,6 +707,14 @@ void uiLogChart::usePar( const IOPar& iop, bool styleonly )
     zaxis_->setGridLineVisible( zfms_major.getYN(1) );
     zaxis_->setMinorGridStyle( ls_minor );
     zaxis_->setMinorGridLineVisible( zfms_minor.getYN(1) );
+
+    TypeSet<int> extraz;
+    iop.get( sKey::ExtraZTypes(), extraz );
+    TypeSet<uiWellCharts::ZType> extraztypes;
+    for ( const int zidx : extraz )
+	extraztypes += uiWellCharts::ZTypeDef().getEnumForIndex( zidx );
+
+    setExtraZTypes( extraztypes );
 
     int nlog;
     iop.get( sKey::NrItems(), nlog );

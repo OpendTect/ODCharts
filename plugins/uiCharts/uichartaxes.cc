@@ -746,6 +746,19 @@ bool uiValueAxis::hasFixedTicks() const
 }
 
 
+void uiValueAxis::setTickPositions( const TypeSet<float>& pos,
+				    const BufferStringSet& labels )
+{
+    if ( pos == tickpos_ && labels == ticklabels_ )
+	return;
+
+    tickpos_ = pos;
+    ticklabels_ = labels;
+    requestRedraw();
+    applyTicks();
+}
+
+
 void uiValueAxis::setLabelFormat( const char* format )
 {
     if ( labelformat_ == format )
@@ -874,6 +887,21 @@ void uiValueAxis::applyTicks()
 	return;
 
     jkaxis_->clearAxisTickLabels();
+    if ( !tickpos_.isEmpty() )
+    {
+	removeFixedGrid();
+	for ( int idx=0; idx<tickpos_.size(); idx++ )
+	{
+	    const char* lbl = ticklabels_.validIdx(idx)
+			    ? ticklabels_.get(idx).buf() : "";
+	    jkaxis_->addAxisTickLabel( tickpos_[idx], QString(lbl) );
+	}
+
+	jkaxis_->setMinorTicks( 0 );
+	applyGrid();
+	return;
+    }
+
     if ( !hasFixedTicks() )
     {
 	removeFixedGrid();

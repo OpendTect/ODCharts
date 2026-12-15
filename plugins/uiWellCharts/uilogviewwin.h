@@ -76,6 +76,7 @@ protected:
     BufferString	filename_;
     bool		needsave_ = false;
     uiComboBox*		zdomainfld_;
+    uiComboBox*		extrazfld_;
 
     MenuItem		newitem_;
     MenuItem		openitem_;
@@ -95,6 +96,8 @@ protected:
     virtual void	closeCB(CallBacker*);
     virtual void	selTrackChgCB(CallBacker*) 		{}
     virtual void	zdomainChgCB(CallBacker*);
+    void		extraZChgCB(CallBacker*);
+    void		updateExtraZMenu();
 
 };
 
