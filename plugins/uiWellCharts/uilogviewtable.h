@@ -91,6 +91,7 @@ protected:
     void			trackremoveCB(CallBacker*);
     void			colSelectCB(CallBacker*);
     void			selectCB(CallBacker*);
+    void			viewPressCB(CallBacker*);
     void			syncViewsCB(CallBacker*);
     void			zRangeChangeCB(CallBacker*);
 };
