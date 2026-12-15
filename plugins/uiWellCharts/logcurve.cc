@@ -160,8 +160,11 @@ void LogCurve::addTo( uiLogChart& logchart, const OD::LineStyle& lstyle,
 
     logchart.addAxis( axis_, OD::Top );
     logchart.getZAxis()->setAxisLimits( zrange_ );
-    BufferString callouttxt( wellName(), "\nDepth: %2\n", logname_ );
+    BufferString callouttxt( wellName(), "\n%3", logname_ );
     callouttxt.add( ": %1" );
+    const uiLogChart* chart = &logchart;
+    const auto zlinesfn = [this,chart]( double, double z )
+			  { return zCalloutLines( *chart, z ); };
     linestyle_ = lstyle;
     for ( auto* series : series_ )
     {
@@ -170,6 +173,7 @@ void LogCurve::addTo( uiLogChart& logchart, const OD::LineStyle& lstyle,
 	series->attachAxis( logchart.getZAxis() );
 	series->attachAxis( axis_ );
 	series->setCalloutTxt( callouttxt );
+	series->setCalloutLines( zlinesfn );
     }
 
     if ( scatseries_ )
@@ -181,6 +185,7 @@ void LogCurve::addTo( uiLogChart& logchart, const OD::LineStyle& lstyle,
 	scatseries_->attachAxis( logchart.getZAxis() );
 	scatseries_->attachAxis( axis_ );
 	scatseries_->setCalloutTxt( callouttxt );
+	scatseries_->setCalloutLines( zlinesfn );
     }
 
     if ( !leftfill_ )
@@ -496,6 +501,30 @@ BufferString LogCurve::getFillPar( bool left ) const
 
     res = fms;
     return res;
+}
+
+
+BufferString LogCurve::zCalloutLines( const uiLogChart& logchart,
+				      double z ) const
+{
+    const ZType mainz = logchart.zType();
+    BufferString lines( uiWellCharts::toString(mainz), ": " );
+    lines.add( toString(z,0,'f',2) ).addNewLine();
+    const float dah = zToDah( float(z), mainz );
+    if ( mIsUdf(dah) )
+	return lines;
+
+    for ( const auto ztype : logchart.extraZTypes() )
+    {
+	const float zval = dahToZ( dah, ztype );
+	if ( mIsUdf(zval) )
+	    continue;
+
+	lines.add( uiWellCharts::toString(ztype) ).add( ": " )
+	     .add( toString(double(zval),0,'f',2) ).addNewLine();
+    }
+
+    return lines;
 }
 
 

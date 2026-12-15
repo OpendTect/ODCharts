@@ -62,6 +62,7 @@ protected:
     void			addLog(const Well::Log&);
     BufferString		getFillPar(bool left) const;
     void			setFillPar(const char* fillstr,bool left=true);
+    BufferString		zCalloutLines(const uiLogChart&,double z) const;
 
     float			pointsize_	= 2.f;
     ObjectSet<uiLineSeries>	series_;

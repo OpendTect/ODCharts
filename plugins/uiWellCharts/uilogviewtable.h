@@ -58,6 +58,8 @@ public:
     void			setPrimaryZRange(const Interval<float>,
 						 bool apply=true);
     void			setZDomain(uiWellCharts::ZType);
+    void			setExtraZTypes(
+				    const TypeSet<uiWellCharts::ZType>&);
 
     uiLogChart*			getCurrentLogChart();
     uiLogChart*			getLogChart(int);

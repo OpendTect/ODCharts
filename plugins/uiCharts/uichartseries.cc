@@ -553,9 +553,24 @@ BufferString uiXYChartSeries::calloutTitle() const
 }
 
 
+void uiXYChartSeries::setCalloutLines(
+		const std::function<BufferString(double,double)>& linesfn )
+{
+    calloutlines_ = linesfn;
+}
+
+
 BufferString uiXYChartSeries::getCalloutText( double x, double y ) const
 {
-    uiString txt = tr(callouttxt_);
+    BufferString callouttxt( callouttxt_ );
+    if ( callouttxt.find("%3") )
+    {
+	const BufferString zlines = calloutlines_ ? calloutlines_( x, y )
+						  : BufferString::empty();
+	callouttxt.replace( "%3", zlines.buf() );
+    }
+
+    uiString txt = tr(callouttxt);
     if ( callouttxt_.find("%1") && callouttxt_.find("%2") )
     {
 	const uiString xtxt = toUiString( x, 0, 'f', nrdecx_ );

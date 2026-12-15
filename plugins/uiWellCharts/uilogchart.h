@@ -32,6 +32,7 @@ namespace sKey
     inline StringView LogMajorGridStyle()	{ return "Log Major Gridstyle";}
     inline StringView LogMinorGrid()		{ return "Log Minor Grid"; }
     inline StringView LogMinorGridStyle()	{ return "Log Minor Gridstyle";}
+    inline StringView ExtraZTypes()		{ return "Extra Z Types"; }
 };
 
 mExpClass(uiWellCharts) uiLogChart : public uiChart
@@ -80,6 +81,10 @@ public:
     void		setZRange(float minz,float maxz);
     void		setZRange(const Interval<float>&);
     void		updateZAxisTitle();
+    void		setExtraZTypes(const TypeSet<uiWellCharts::ZType>&);
+    const TypeSet<uiWellCharts::ZType>& extraZTypes() const
+			{ return extraztypes_; }
+    void		updateExtraZAxes();
     uiChartAxis*	makeLogAxis(const BufferString&,float min,float max,
 				    bool reverse);
     BufferStringSet	wellNames() const;
@@ -108,6 +113,15 @@ protected:
     ObjectSet<LogCurve>		logcurves_;
     ObjectSet<MarkerLine>	markers_;
     float			zshift_ = 0.f;
+    ObjectSet<uiValueAxis>	extrazaxes_;
+				//<! Owned by the chart, labelled in another Z
+    TypeSet<uiWellCharts::ZType> extraztypes_;
 
     void			makeZaxis();
+    void			addExtraZAxis(uiWellCharts::ZType);
+    void			removeExtraZAxes();
+    void			updateExtraZAxis(uiValueAxis&,
+						 uiWellCharts::ZType);
+    BufferString		zAxisTitle(uiWellCharts::ZType) const;
+    void			zRangeChgCB(CallBacker*);
 };

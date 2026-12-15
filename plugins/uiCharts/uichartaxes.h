@@ -11,6 +11,7 @@ ________________________________________________________________________
 #include "uichartsmod.h"
 
 #include "bufstring.h"
+#include "bufstringset.h"
 #include "draw.h"
 #include "odcommonenums.h"
 #include "uistring.h"
@@ -134,6 +135,8 @@ public:
     void 		setTickType(TickType);
     void		setTickInterval(float);
     void		setDynamicTicks(float step,float anchor=0.f) override;
+    void		setTickPositions(const TypeSet<float>&,
+					 const BufferStringSet& labels);
 
     void		setAxisLimits(const Interval<float>&,bool include=true);
     void		setAxisLimits(float min,float max,bool include=true);
@@ -154,6 +157,9 @@ protected:
     Interval<float>	axislimits_;
     BufferString	labelformat_;
     TickType		ticktype_ = TicksFixed;
+    TypeSet<float>	tickpos_;
+    BufferStringSet	ticklabels_;
+			//<! Explicit major ticks, override the tick type
     ODChartAxisGrid*	fixedgrid_ = nullptr;
 			//<! Grid lines of the fixed ticks, owned
 };

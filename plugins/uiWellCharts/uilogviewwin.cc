@@ -44,9 +44,57 @@ ________________________________________________________________________
 #include "welltrack.h"
 #include "zdomain.h"
 
+#include <QAbstractItemView>
+#include <QComboBox>
+#include <QMouseEvent>
+#include <QSignalBlocker>
+#include <QStandardItemModel>
+
 static int sMnuID = 0;
 static const int sWinHeight = 500;
 static const int sWinWidth = 500;
+
+
+//! Toggles the clicked item and keeps the list of a check combo open
+class ODCheckListFilter : public QObject
+{
+public:
+
+ODCheckListFilter( QComboBox& cb )
+    : QObject(cb.view()->viewport())
+    , combo_(cb)
+{
+}
+
+
+bool eventFilter( QObject*, QEvent* ev ) override
+{
+    if ( ev->type() != QEvent::MouseButtonRelease )
+	return false;
+
+    const auto* mev = sCast(QMouseEvent*,ev);
+    auto* model = qobject_cast<QStandardItemModel*>( combo_.model() );
+    const QModelIndex idx =
+		combo_.view()->indexAt( mev->position().toPoint() );
+    QStandardItem* item = model ? model->itemFromIndex( idx ) : nullptr;
+    if ( item && item->isEnabled() )
+    {
+	const bool checked = item->checkState() == Qt::Checked;
+	item->setCheckState( checked ? Qt::Unchecked : Qt::Checked );
+    }
+
+    return true;
+}
+
+    QComboBox&		combo_;
+};
+
+
+static QStandardItemModel* extraZModel( uiComboBox* fld )
+{
+    mDynamicCastGet(QComboBox*,qcb,fld ? fld->qwidget() : nullptr)
+    return qcb ? qobject_cast<QStandardItemModel*>( qcb->model() ) : nullptr;
+}
 
 uiLogViewWinBase::uiLogViewWinBase( uiParent* p, int nrcol, bool showtools )
     : uiMainWin(p,toUiString("OpendTect - Log Viewer"))
@@ -94,6 +142,32 @@ void uiLogViewWinBase::createToolBar()
     mAttachCB( zdomainfld_->selectionChanged, uiLogViewWinBase::zdomainChgCB );
     tb_->addObject( zdomainfld_ );
 
+    auto* extrazlbl = new uiLabel( nullptr, tr("Extra Z") );
+    extrazlbl->qwidget()->setContentsMargins( 12, 0, 0, 0 );
+    tb_->addObject( extrazlbl );
+    extrazfld_ = new uiComboBox( nullptr, def, "Extra Z" );
+    QStandardItemModel* model = extraZModel( extrazfld_ );
+    mDynamicCastGet(QComboBox*,qcb,extrazfld_->qwidget())
+    if ( model && qcb )
+    {
+	for ( int idx=0; idx<model->rowCount(); idx++ )
+	{
+	    QStandardItem* item = model->item( idx );
+	    item->setFlags( Qt::ItemIsEnabled | Qt::ItemIsUserCheckable );
+	    item->setCheckState( Qt::Unchecked );
+	}
+
+	qcb->setMinimumContentsLength( 16 );
+	qcb->setSizeAdjustPolicy(
+		QComboBox::AdjustToMinimumContentsLengthWithIcon );
+	qcb->view()->viewport()->installEventFilter(
+					new ODCheckListFilter(*qcb) );
+	QObject::connect( model, &QStandardItemModel::itemChanged, qcb,
+			  [this](QStandardItem*) { extraZChgCB(nullptr); } );
+    }
+
+    tb_->addObject( extrazfld_ );
+
     addApplicationToolBar();
     tb_->addSeparator();
 }
@@ -103,6 +177,7 @@ void uiLogViewWinBase::uiInitCB( CallBacker* )
 {
     mAttachCB( windowClosed, uiLogViewWin::closeCB );
     mAttachCB( logviewtbl_->chartSelectionChg, uiLogViewWinBase::selTrackChgCB);
+    updateExtraZMenu();
 
     CommandLineParser clp;
     if ( this==uiMain::instance().topLevel() && !clp.hasKey("odserver") )
@@ -247,6 +322,65 @@ void uiLogViewWinBase::zdomainChgCB( CallBacker* )
     const uiWellCharts::ZType ztyp =
 	uiWellCharts::ZTypeDef().getEnumForIndex( zdomainfld_->getIntValue() );
     logviewtbl_->setZDomain( ztyp );
+    QStandardItemModel* model = extraZModel( extrazfld_ );
+    QStandardItem* item = model ? model->item( ztyp ) : nullptr;
+    if ( item && item->checkState()==Qt::Checked )
+    {
+	const QSignalBlocker blocker( model );
+	item->setCheckState( Qt::Unchecked );
+	extraZChgCB( nullptr );
+    }
+
+    updateExtraZMenu();
+}
+
+
+void uiLogViewWinBase::extraZChgCB( CallBacker* )
+{
+    QStandardItemModel* model = extraZModel( extrazfld_ );
+    if ( !model )
+	return;
+
+    TypeSet<uiWellCharts::ZType> ztypes;
+    for ( int idx=0; idx<model->rowCount(); idx++ )
+    {
+	if ( model->item(idx)->checkState() == Qt::Checked )
+	    ztypes += uiWellCharts::ZTypeDef().getEnumForIndex( idx );
+    }
+
+    logviewtbl_->setExtraZTypes( ztypes );
+    updateExtraZMenu();
+}
+
+
+void uiLogViewWinBase::updateExtraZMenu()
+{
+    QStandardItemModel* model = extraZModel( extrazfld_ );
+    mDynamicCastGet(QComboBox*,qcb,extrazfld_->qwidget())
+    if ( !model || !qcb )
+	return;
+
+    const QSignalBlocker blocker( model );
+    const int mainidx = zdomainfld_->getIntValue();
+    const uiLogChart* chart = logviewtbl_->getCurrentLogChart();
+    QStringList chosen;
+    for ( int idx=0; idx<model->rowCount(); idx++ )
+    {
+	const uiWellCharts::ZType ztype =
+		uiWellCharts::ZTypeDef().getEnumForIndex( idx );
+	QStandardItem* item = model->item( idx );
+	item->setEnabled( idx != mainidx );
+	const bool checked = chart && chart->extraZTypes().isPresent(ztype);
+	item->setCheckState( checked ? Qt::Checked : Qt::Unchecked );
+	if ( checked )
+	    chosen.append( item->text() );
+    }
+
+    const QString txt = chosen.isEmpty() ? QString("None")
+					 : chosen.join( ", " );
+    qcb->setPlaceholderText( txt );
+    qcb->setToolTip( QString("Extra Z axes on the right side: %1").arg(txt) );
+    qcb->setCurrentIndex( -1 );
 }
 
 
@@ -298,6 +432,7 @@ void uiLogViewWinBase::loadFile( const char* nm )
     usePar( iop );
     uiLogChart* chart = logviewtbl_->getCurrentLogChart();
     zdomainfld_->setCurrentItem( chart->zType() );
+    updateExtraZMenu();
     logviewtbl_->clearSelection();
     logviewtbl_->updatePrimaryZrangeCB( nullptr );
     needsave_ = false;

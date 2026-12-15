@@ -19,6 +19,8 @@ ________________________________________________________________________
 #include "typeset.h"
 #include "uistring.h"
 
+#include <functional>
+
 class uiChart;
 class uiChartAxis;
 class JKQTBasePlotter;
@@ -92,6 +94,9 @@ public:
     bool		isEmpty() const;
     bool		validIdx(int) const;
     void		setCalloutTxt(const char*,int nrdecx=2,int nrdecy=2);
+    void		setCalloutLines(
+			    const std::function<BufferString(double,double)>&);
+			//<! Fills %3 of the callout text, lines end with \n
     bool		calloutsEnabled() const;
     BufferString	getCalloutText(double x,double y) const;
 			//<! Value lines of the callout, one per line
@@ -130,6 +135,7 @@ protected:
     JKQTPXYGraph*	graph_ = nullptr;
     bool		calloutsenabled_ = false;
     BufferString	callouttxt_;
+    std::function<BufferString(double,double)>	calloutlines_;
     int			nrdecx_ = 2;
     int			nrdecy_ = 2;
     bool		pointlabelsvisible_ = false;
