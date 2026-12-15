@@ -134,6 +134,7 @@ public:
     void 		setTickType(TickType);
     void		setTickInterval(float);
     void		setDynamicTicks(float step,float anchor=0.f) override;
+    void		setTicksAtEnds(bool);
 
     void		setAxisLimits(const Interval<float>&,bool include=true);
     void		setAxisLimits(float min,float max,bool include=true);
@@ -149,11 +150,14 @@ protected:
     void		applyLabelFormat() override;
     void		applyGrid() override;
     bool		hasFixedTicks() const;
+    int			nrFixedTicks() const;
     void		removeFixedGrid();
 
     Interval<float>	axislimits_;
     BufferString	labelformat_;
     TickType		ticktype_ = TicksFixed;
+    bool		ticksatends_ = false;
+			//<! Label both range ends, the interval sets the count
     ODChartAxisGrid*	fixedgrid_ = nullptr;
 			//<! Grid lines of the fixed ticks, owned
 };

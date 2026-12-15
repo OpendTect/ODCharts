@@ -339,6 +339,7 @@ void uiLogChart::makeZaxis()
     zaxis_->setTickType( uiValueAxis::TicksDynamic );
     zaxis_->setTickInterval( ztype_==uiWellCharts::ZType::TWT ? 0.1 :
 					(SI().depthsInFeet() ? 500 : 200) );
+    zaxis_->setTicksAtEnds( true );
     zaxis_->setMinorTickCount( 4 );
     zaxis_->setLabelFormat( "%d" );
     zaxis_->setRange( 0, 1000 );

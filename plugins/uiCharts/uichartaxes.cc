@@ -742,7 +742,35 @@ bool uiValueAxis::hasFixedTicks() const
     Interval<float> rg( range_ );
     rg.sort();
     const bool haswidth = !mIsZero(rg.width(),mDefEpsF);
-    return ticktype_==TicksFixed && tickcount_>=2 && haswidth;
+    return haswidth && nrFixedTicks()>=2;
+}
+
+
+int uiValueAxis::nrFixedTicks() const
+{
+    if ( !ticksatends_ )
+	return ticktype_==TicksFixed ? tickcount_ : 0;
+
+    Interval<float> rg( range_ );
+    rg.sort();
+    const bool validstep = !mIsUdf(tickinterval_) && tickinterval_>0.f &&
+			   rg.width() >= tickinterval_ &&
+			   rg.width() <= 100.f*tickinterval_;
+    if ( !validstep )
+	return 5;
+
+    return mNINT32( rg.width()/tickinterval_ ) + 1;
+}
+
+
+void uiValueAxis::setTicksAtEnds( bool yn )
+{
+    if ( ticksatends_ == yn )
+	return;
+
+    ticksatends_ = yn;
+    requestRedraw();
+    applyTicks();
 }
 
 
@@ -903,19 +931,20 @@ void uiValueAxis::applyTicks()
     const bool isprimary = axisref_==JKQTPPrimaryAxis;
     fixedgrid_->edge_ = edge_;
     fixedgrid_->ticklen_ = ticklen;
-    fixedgrid_->drawteeth_ = isprimary;
+    fixedgrid_->drawteeth_ = isprimary && !ticksatends_;
     const int nrminor = isprimary ? mMAX(minortickcount_,0) : 0;
-    const double majorstep = double(rg.width()) / (tickcount_-1);
+    const int nrticks = nrFixedTicks();
+    const double majorstep = double(rg.width()) / (nrticks-1);
     const double minorstep = majorstep / (nrminor+1);
-    for ( int imajor=0; imajor<tickcount_; imajor++ )
+    for ( int imajor=0; imajor<nrticks; imajor++ )
     {
-	const double majorpos = imajor==tickcount_-1
+	const double majorpos = imajor==nrticks-1
 			      ? double(rg.stop_)
 			      : rg.start_ + imajor*majorstep;
 	jkaxis_->addAxisTickLabel( majorpos,
 				   formatTickLabel(labelformat_,majorpos) );
 	fixedgrid_->majorpos_.append( majorpos );
-	if ( imajor==tickcount_-1 )
+	if ( imajor==nrticks-1 )
 	    break;
 
 	for ( int iminor=1; iminor<=nrminor; iminor++ )
