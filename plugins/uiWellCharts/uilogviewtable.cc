@@ -534,6 +534,7 @@ void uiLogViewTable::colSelectCB( CallBacker* cb )
 void uiLogViewTable::viewPressCB( CallBacker* cb )
 {
     mCBCapsuleUnpackWithCaller(const Geom::PointF&,pos,cber,cb);
+    (void)pos;
     for ( int col=0; col<size(); col++ )
     {
 	if ( getLogView(col)!=cber )

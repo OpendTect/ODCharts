@@ -66,12 +66,12 @@ void ODChartView::paintEvent( QPaintEvent* ev )
     const uiChart* chart = handle_.chart();
     if ( chart && chart->hasBottomLine() )
     {
-	const JKQTBasePlotter* plotter = getConstplotter();
+	const JKQTBasePlotter* cplotter = getConstplotter();
 	const double mag = getMagnification();
-	const double left = plotter->getInternalPlotBorderLeft() * mag;
-	const double right = left + plotter->getPlotWidth() * mag;
-	const double plotbottom = plotter->getInternalPlotBorderTop() +
-				  plotter->getPlotHeight();
+	const double left = cplotter->getInternalPlotBorderLeft() * mag;
+	const double right = left + cplotter->getPlotWidth() * mag;
+	const double plotbottom = cplotter->getInternalPlotBorderTop() +
+				  cplotter->getPlotHeight();
 	const double bottom = getPlotYOffset() + plotbottom * mag;
 	QPainter linepainter( this );
 	linepainter.setPen( QPen(palette().color(QPalette::WindowText),1) );
