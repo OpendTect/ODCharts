@@ -34,6 +34,8 @@ public:
     void			setMinimumSize(int width,int height);
     void			setZoomStyle(ZoomStyle);
     ZoomStyle			zoomStyle() const;
+    void			setHoverToolTip(bool);
+				//<! Crosshair and tooltip at the nearest point
     OD::ButtonState		mouseButton() const;
     OD::ButtonState		keyModifier() const;
 

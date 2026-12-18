@@ -8,6 +8,7 @@ ________________________________________________________________________
 -*/
 
 #include "uichartsfunctiondisplayserver.h"
+#include "uichartsdirectionalplot.h"
 #include "uichartsfunctiondisplay.h"
 #include "uichartspolardiagram.h"
 
@@ -48,4 +49,11 @@ uiPolarDiagramBase*
 	uiChartsFunctionDisplayServer::createPolarDiagram( uiParent* p )
 {
     return new uiChartsPolarDiagram( p );
+}
+
+
+uiDirectionalPlotBase* uiChartsFunctionDisplayServer::createDirectionalPlot(
+		uiParent* p, const uiDirectionalPlotBase::Setup& su )
+{
+    return new uiChartsDirectionalPlot( p, su );
 }
