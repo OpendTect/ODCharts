@@ -330,6 +330,7 @@ void uiChartAxis::setLineVisible( bool yn )
     linevisible_ = yn;
     requestRedraw();
     applyDrawMode();
+    applyTicks();
 }
 
 
@@ -931,7 +932,7 @@ void uiValueAxis::applyTicks()
     const bool isprimary = axisref_==JKQTPPrimaryAxis;
     fixedgrid_->edge_ = edge_;
     fixedgrid_->ticklen_ = ticklen;
-    fixedgrid_->drawteeth_ = isprimary;
+    fixedgrid_->drawteeth_ = isprimary && linevisible_;
     const int nrminor = isprimary ? mMAX(minortickcount_,0) : 0;
     const double majorstep = double(rg.width()) / (tickcount_-1);
     const double minorstep = majorstep / (nrminor+1);

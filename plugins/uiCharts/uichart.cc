@@ -259,6 +259,7 @@ void uiChart::applySettings()
     applyLegendPos();
     applyMargins();
     applyBackground();
+    applyEqualAspect();
 }
 
 
@@ -323,6 +324,19 @@ void uiChart::applyBackground()
     plotter_->setExportBackgroundColor( qcol );
     plotter_->setBackgroundColor( qcol );
     plotter_->setPlotBackgroundColor( qcol );
+}
+
+
+void uiChart::applyEqualAspect()
+{
+    if ( !plotter_ )
+	return;
+
+    requestRedraw();
+    plotter_->setMaintainAspectRatio( equalaspect_ );
+    plotter_->setAspectRatio( 1. );
+    plotter_->setMaintainAxisAspectRatio( equalaspect_ );
+    plotter_->setAxisAspectRatio( 1. );
 }
 
 
@@ -529,6 +543,16 @@ void uiChart::setBottomLine( bool yn )
     bottomline_ = yn;
     if ( plotwidget_ )
 	plotwidget_->update();
+}
+
+
+void uiChart::setEqualAspect( bool yn )
+{
+    if ( equalaspect_ == yn )
+	return;
+
+    equalaspect_ = yn;
+    applyEqualAspect();
 }
 
 

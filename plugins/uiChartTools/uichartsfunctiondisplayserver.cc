@@ -9,6 +9,7 @@ ________________________________________________________________________
 
 #include "uichartsfunctiondisplayserver.h"
 #include "uichartsfunctiondisplay.h"
+#include "uichartspolardiagram.h"
 
 uiChartsFunctionDisplayServer::uiChartsFunctionDisplayServer()
     : uiFunctionDisplayServer()
@@ -40,4 +41,11 @@ uiMultiFuncDispBase*
 					const uiMultiFuncDispBase::Setup& su )
 {
     return new uiChartsMultiFunctionDisplay( p, su );
+}
+
+
+uiPolarDiagramBase*
+	uiChartsFunctionDisplayServer::createPolarDiagram( uiParent* p )
+{
+    return new uiChartsPolarDiagram( p );
 }
