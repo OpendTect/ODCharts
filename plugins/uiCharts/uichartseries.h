@@ -162,6 +162,8 @@ public:
     void		setLineVisible(bool);
 
     void		copyPoints(const uiLineSeries&);
+    void		setCompressed(bool yn);
+			//<! Skip points closer than a pixel, off for curves
 
 protected:
     JKQTPXYGraph*	createGraph() const override;
@@ -171,6 +173,7 @@ protected:
 
     OD::LineStyle		linestyle_;
     bool			pointsvisible_ = false;
+    bool			compressed_ = true;
     OD::LineStyle::Type		savedlinetype_ = OD::LineStyle::Solid;
 };
 

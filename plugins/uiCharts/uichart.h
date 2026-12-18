@@ -55,6 +55,8 @@ public:
     void			setBottomLine(bool yn);
 				//<! Line along the bottom of the plot area
     bool			hasBottomLine() const	{ return bottomline_; }
+    void			setEqualAspect(bool yn);
+				//<! Square plot area, same scale on X and Y
     void			setMargins(int l,int t,int r,int b);
     void			setPlotArea(const Geom::RectF&);
     void			setTitle(const char*);
@@ -104,6 +106,7 @@ private:
     void			applyLegendPos();
     void			applyMargins();
     void			applyBackground();
+    void			applyEqualAspect();
 
     i_chartMsgHandler*		msghandler_ = nullptr;
     Timer&			redrawtimer_;
@@ -115,6 +118,7 @@ private:
     OD::Color			bgcolor_ = OD::Color::White();
     bool			legendvisible_ = true;
     bool			bottomline_ = false;
+    bool			equalaspect_ = false;
     OD::Edge			legendpos_ = OD::Edge::Top;
     Geom::RectI			margins_;
     int				framewidth_ = 0;

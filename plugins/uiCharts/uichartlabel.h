@@ -30,6 +30,7 @@ public:
 
     void		show(bool);
     void		setText(const uiString&);
+    void		setTextColor(const OD::Color&);
     void		setAnchor(Geom::PointF,
 				  Alignment all=mAlignment(Left,Bottom));
     void		updateCB(CallBacker*);
