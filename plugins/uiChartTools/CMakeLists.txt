@@ -20,6 +20,7 @@ set( OD_MODULE_SOURCES
 	uichartsfunctiondisplay.cc
 	uichartsfunctiondisplayserver.cc
 	uichartslogdisplaygrp.cc
+	uichartspolardiagram.cc
 	uiwellchartsdisplayserver.cc
 )
 

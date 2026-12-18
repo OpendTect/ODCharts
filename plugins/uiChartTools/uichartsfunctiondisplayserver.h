@@ -25,4 +25,5 @@ public:
 				    const uiFuncDrawerBase::Setup&) override;
     uiMultiFuncDispBase* createMultiFunctionDisplay(uiParent*,
 				    const uiMultiFuncDispBase::Setup&) override;
+    uiPolarDiagramBase*	createPolarDiagram(uiParent*) override;
 };
