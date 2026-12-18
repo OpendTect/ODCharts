@@ -258,6 +258,16 @@ void uiChartView::setBackgroundColor( const OD::Color& col )
 }
 
 
+void uiChartView::setHoverToolTip( bool yn )
+{
+    if ( yn )
+	odchartview_->registerMouseMoveAction(
+		Qt::NoModifier, jkqtpmmaToolTipForClosestDataPoint );
+    else
+	odchartview_->deregisterMouseMoveAction( Qt::NoModifier );
+}
+
+
 void uiChartView::setFrameWidth( int width )
 {
     if ( framewidth_ == width )

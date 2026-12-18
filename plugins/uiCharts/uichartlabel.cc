@@ -142,12 +142,34 @@ void setAnchor( const Geom::PointF& pos, const Alignment& align )
 }
 
 
+void setTextColor( const OD::Color& col )
+{
+    QColor qcol;
+    toQColor( qcol, col );
+    if ( qcol == color_ )
+	return;
+
+    color_ = qcol;
+    applyStyle();
+}
+
+
 void redraw()
 {
     requestRedraw();
 }
 
 protected:
+
+void applyStyle() override
+{
+    if ( !graph_ )
+	return;
+
+    requestRedraw();
+    graph_->setTextColor( color_ );
+}
+
 
 JKQTPPlotElement* graph() override
 {
@@ -173,6 +195,7 @@ void attachGraph() override
     ODChartLabelGraph*		graph_ = nullptr;
 				//<! Needs the plotter, made at the first attach
     QString			text_;
+    QColor			color_ = Qt::black;
     QPointF			anchor_;
     Alignment			align_ = mAlignment(Left,Bottom);
 };
@@ -204,6 +227,12 @@ void uiChartLabel::show( bool yn )
 void uiChartLabel::setText( const uiString& uistr )
 {
     odlabel_->setText( uistr );
+}
+
+
+void uiChartLabel::setTextColor( const OD::Color& col )
+{
+    odlabel_->setTextColor( col );
 }
 
 

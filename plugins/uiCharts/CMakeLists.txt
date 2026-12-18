@@ -11,7 +11,9 @@ set( OD_IS_PLUGIN yes )
 set( OD_USEQT Widgets;Svg;Xml )
 set( OD_MODULE_SOURCES
 	uichartfillx.cc
+	uichartimage.cc
 	uichartlabel.cc
+	uichartpolygon.cc
 	uichartspi.cc
 	uichart.cc
 	uichartaxes.cc
