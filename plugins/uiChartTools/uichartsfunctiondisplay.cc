@@ -786,14 +786,27 @@ void uiChartsFunctionDrawer::draw( CallBacker* )
 	if ( !func )
 	    return;
 
-	auto* series = new uiLineSeries;
-	chart()->addSeries( series );
-	series->attachAxis( xAxis()->axis() );
-	series->attachAxis( yAxis()->axis() );
 	OD::LineStyle ls;
 	ls.width_ = setup().width_;
 	ls.color_ = func->color_;
-	series->setLineStyle( ls );
+	auto* series = new uiLineSeries;
+	if ( hasFill(*func) )
+	{
+	    auto* area = new uiAreaSeries( series );
+	    chart()->addSeries( area );
+	    area->attachAxis( xAxis()->axis() );
+	    area->attachAxis( yAxis()->axis() );
+	    area->setColor( fillColor(*func) );
+	    area->setBaseline( 0.f );
+	    area->setBorderStyle( ls );
+	}
+	else
+	{
+	    chart()->addSeries( series );
+	    series->attachAxis( xAxis()->axis() );
+	    series->attachAxis( yAxis()->axis() );
+	    series->setLineStyle( ls );
+	}
 
 	StepInterval<float> xrg( funcrg_ );
         xrg.step_ = 0.0001;
@@ -819,5 +832,5 @@ uiChartsAxisHandler* uiChartsFunctionDrawer::xAxis() const
 
 uiChartsAxisHandler* uiChartsFunctionDrawer::yAxis() const
 {
-    return dCast(uiChartsAxisHandler*,xax_);
+    return dCast(uiChartsAxisHandler*,yax_);
 }
