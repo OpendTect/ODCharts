@@ -58,6 +58,8 @@ public:
     void		setRange(const Interval<float>&);
     void		setRange(float min,float max);
     Interval<float>	range() const;
+    Interval<float>	plotRange() const;
+			//<! JK range without the tick padding
 
     void		setReverse(bool yn);
     bool		reversed() const;
