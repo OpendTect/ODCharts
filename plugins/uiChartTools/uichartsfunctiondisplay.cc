@@ -617,6 +617,10 @@ void uiChartsAxisHandler::setRange( const StepInterval<float>& rg,
     if ( !axis_ )
 	return;
 
+    mDynamicCastGet(uiValueAxis*,valaxis,axis_)
+    if ( valaxis )
+	valaxis->setAxisLimits( rg, true );
+
     axis_->setTickCount( 5 );
     axis_->setRange( rg );
 
