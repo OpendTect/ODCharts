@@ -266,7 +266,8 @@ uiChartsAxisHandler* uiChartsFunctionDisplay::yAxis( bool y2 ) const
 
 void uiChartsFunctionDisplay::makeSeries()
 {
-    if ( !yseries_ && !setup().fillbelow_ )
+    const bool filly = setup().fillbelow_ || setup().fillzero_;
+    if ( !yseries_ && !filly )
     {
 	yseries_ = new uiLineSeries;
 	yseries_->setName( setup().yseriesname_ );
@@ -279,7 +280,7 @@ void uiChartsFunctionDisplay::makeSeries()
 	}
     }
 
-    if ( !yarea_ && setup().fillbelow_ )
+    if ( !yarea_ && filly )
     {
 	yarea_ = new uiAreaSeries( new uiLineSeries );
 	yarea_->setName( setup().yseriesname_ );
@@ -325,9 +326,10 @@ void uiChartsFunctionDisplay::makeSeries()
 
 void uiChartsFunctionDisplay::setSeriesStyle()
 {
+    const bool filly = setup().fillbelow_ || setup().fillzero_;
     if ( yseries_ )
     {
-	yseries_->setVisible( !setup().fillbelow_ );
+	yseries_->setVisible( !filly );
 	yseries_->setLineStyle( setup().ylinestyle_ );
 	yseries_->setLineVisible( setup().drawliney_ );
 	yseries_->setPointsVisible( setup().drawscattery1_ );
@@ -343,9 +345,10 @@ void uiChartsFunctionDisplay::setSeriesStyle()
 
     if ( yarea_ )
     {
-	yarea_->setVisible( setup().fillbelow_ );
+	yarea_->setVisible( filly );
 	yarea_->setBorderStyle( setup().ylinestyle_ );
-	yarea_->setColor( setup().ylinestyle_.color_ );
+	yarea_->setColor( fillColor() );
+	yarea_->setBaseline( setup().fillzero_ ? 0.f : mUdf(float) );
 	yarea_->setLinesVisible( setup().drawliney_ );
 	yarea_->setPointsVisible( setup().drawscattery1_ );
     }

@@ -863,9 +863,16 @@ double hitTest( const QPointF&, QPointF*, QString*,
 
 void draw( JKQTPEnhancedPainter& painter ) override
 {
-    setBaseline( getYAxis()->getMin() );
+    const Interval<double> yrg( getYAxis()->getMin(), getYAxis()->getMax() );
+    if ( mIsUdf(fixedbase_) )
+	setBaseline( yrg.start_ );
+    else
+	setBaseline( yrg.limitValue(fixedbase_) );
+
     JKQTPFilledCurveXGraph::draw( painter );
 }
+
+float	fixedbase_ = mUdf(float);
 
 };
 
@@ -917,7 +924,11 @@ void uiAreaSeries::makeGraph()
 	graph_ = new ODAreaRangeGraph;
     }
     else
-	graph_ = new ODAreaGraph;
+    {
+	auto* areagraph = new ODAreaGraph;
+	areagraph->fixedbase_ = baseline_;
+	graph_ = areagraph;
+    }
 
     applyColumns();
 }
@@ -986,7 +997,7 @@ void uiAreaSeries::applyColor()
 	return;
 
     QColor qcol;
-    toQColor( qcol, color_ );
+    toQColor( qcol, color_, true );
     fillstyle->setFillColor( qcol );
 }
 
@@ -1004,6 +1015,17 @@ void uiAreaSeries::setColor( OD::Color color )
 
     color_ = color;
     applyColor();
+    styleChanged();
+}
+
+
+void uiAreaSeries::setBaseline( float base )
+{
+    baseline_ = base;
+    mDynamicCastGet(ODAreaGraph*,areagraph,graph_)
+    if ( areagraph )
+	areagraph->fixedbase_ = base;
+
     styleChanged();
 }
 
