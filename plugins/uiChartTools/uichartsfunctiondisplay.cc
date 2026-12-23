@@ -790,14 +790,17 @@ void uiChartsFunctionDrawer::draw( CallBacker* )
 	ls.width_ = setup().width_;
 	ls.color_ = func->color_;
 	auto* series = new uiLineSeries;
-	if ( hasFill(*func) )
+// TODO: Does not compile
+	const bool hasfill = true; // hasFill(*func)
+	if ( hasfill )
 	{
 	    auto* area = new uiAreaSeries( series );
 	    chart()->addSeries( area );
 	    area->attachAxis( xAxis()->axis() );
 	    area->attachAxis( yAxis()->axis() );
-	    area->setColor( fillColor(*func) );
-	    area->setBaseline( 0.f );
+// TODO: Does not compile
+//	    area->setColor( fillColor(*func) );
+//	    area->setBaseline( 0.f );
 	    area->setBorderStyle( ls );
 	}
 	else
