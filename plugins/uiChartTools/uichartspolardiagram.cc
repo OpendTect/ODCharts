@@ -243,15 +243,15 @@ void uiChartsPolarDiagram::updateShading()
 	for ( int ix=0; ix<sShadingSize; ix++ )
 	{
 	    const float x = -1.f + (ix+0.5f)*step;
-	    const float r = Math::Sqrt( x*x + y*y );
-	    if ( r > 1.f )
+	    const float radius = Math::Sqrt( x*x + y*y );
+	    if ( radius > 1.f )
 	    {
 		shadingimg_.set( ix, iy, OD::Color::NoColor() );
 		continue;
 	    }
 
-	    const float elev = (1.f-r) * M_PI_2f;
-	    const float hor = r > 0.f ? cos(elev) / r : 0.f;
+	    const float elev = (1.f-radius) * M_PI_2f;
+	    const float hor = radius > 0.f ? cos(elev) / radius : 0.f;
 	    const float lit = mMAX( hor*(x*lx+y*ly) + sin(elev)*lz, 0.f );
 	    const float shade = sShadeDark + lit*(sShadeBright-sShadeDark);
 	    const int gray = mNINT32( shade );
