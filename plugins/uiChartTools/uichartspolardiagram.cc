@@ -28,7 +28,7 @@ static Geom::PointF getPolarPos( float azimuth, float radius )
 
 uiChartsPolarDiagram::uiChartsPolarDiagram( uiParent* p )
     : uiChartView(p,"Polar diagram")
-    , valueChanged(this)
+    , uiPolarDiagramBase(this)
 {
     setPrefWidth( 250 );
     setPrefHeight( 250 );
@@ -192,25 +192,6 @@ void uiChartsPolarDiagram::addLabel( const uiString& txt,
     label->setAnchor( pos, al );
     label->setTextColor( col );
     labels_ += label;
-}
-
-
-void uiChartsPolarDiagram::setValues( float azimuth, float dip )
-{
-    if ( azimuth >= 0.f && azimuth <= 360.f )
-	azimuth_ = azimuth;
-
-    if ( dip >= 0.f && dip <= 90.f )
-	dip_ = dip;
-
-    updatePointer();
-}
-
-
-void uiChartsPolarDiagram::getValues( float* azimuth, float* dip ) const
-{
-    *azimuth = azimuth_;
-    *dip = dip_;
 }
 
 
