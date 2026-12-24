@@ -34,6 +34,7 @@ public:
     void			setMinimumSize(int width,int height);
     void			setZoomStyle(ZoomStyle);
     ZoomStyle			zoomStyle() const;
+    void			setHoverToolTip(bool);
     OD::ButtonState		mouseButton() const;
     OD::ButtonState		keyModifier() const;
 

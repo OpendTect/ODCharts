@@ -334,9 +334,9 @@ void uiChart::applyEqualAspect()
 
     requestRedraw();
     plotter_->setMaintainAspectRatio( equalaspect_ );
-    plotter_->setAspectRatio( 1. );
+    plotter_->setAspectRatio( aspectratio_ );
     plotter_->setMaintainAxisAspectRatio( equalaspect_ );
-    plotter_->setAxisAspectRatio( 1. );
+    plotter_->setAxisAspectRatio( aspectratio_ );
 }
 
 
@@ -552,6 +552,16 @@ void uiChart::setEqualAspect( bool yn )
 	return;
 
     equalaspect_ = yn;
+    applyEqualAspect();
+}
+
+
+void uiChart::setAspectRatio( double ratio )
+{
+    if ( mIsEqual(aspectratio_,ratio,1e-6) )
+	return;
+
+    aspectratio_ = ratio;
     applyEqualAspect();
 }
 
