@@ -178,11 +178,11 @@ void uiChartsDirectionalPlot::makeGrid()
 
 void uiChartsDirectionalPlot::makeLabels()
 {
-    const std::vector<std::pair<uiString,Alignment>> lblpairs =
-	{ { uiStrings::sNorth(true), mAlignment(HCenter,Bottom) },
-	  { uiStrings::sEast(true), mAlignment(Left,VCenter) },
-	  { uiStrings::sSouth(true), mAlignment(HCenter,Top) },
-	  { uiStrings::sWest(true), mAlignment(Right,VCenter) } };
+    TypeSet<std::pair<uiString,Alignment>> lblpairs;
+    lblpairs.add( { uiStrings::sNorth(true), mAlignment(HCenter,Bottom) } )
+	    .add( { uiStrings::sEast(true), mAlignment(Left,VCenter) } )
+	    .add( { uiStrings::sSouth(true), mAlignment(HCenter,Top) } )
+	    .add( { uiStrings::sWest(true), mAlignment(Right,VCenter) } );
     for ( int idx=0; idx<lblpairs.size(); idx++ )
 	labels_ += addLabel( lblpairs[idx].first, getUsrPos(idx*90.f,1.04f),
 			     lblpairs[idx].second );
