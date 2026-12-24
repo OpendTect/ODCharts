@@ -12,7 +12,7 @@ ________________________________________________________________________
 
 #include "draw.h"
 #include "uichartview.h"
-#include "uipolardiagrambase.h"
+#include "uipolardiagram.h"
 
 class uiChartLabel;
 class uiImageSeries;
@@ -24,22 +24,18 @@ class uiValueAxis;
 /*!\brief JKQtPlotter version of the polar diagram: the angle around the
   center sets the azimuth, the distance to the center sets the dip */
 
-mExpClass(uiChartTools) uiChartsPolarDiagram : public uiPolarDiagramBase
-					     , public uiChartView
+mExpClass(uiChartTools) uiChartsPolarDiagram : public uiChartView
+					     , public uiPolarDiagramBase
 { mODTextTranslationClass(uiChartsPolarDiagram);
 public:
 				uiChartsPolarDiagram(uiParent*);
 				~uiChartsPolarDiagram();
 
-    void			setValues(float azimuth,float dip) override;
-    void			getValues(float*,float*) const override;
     uiObject*			uiobj() override	{ return this; }
-    const NotifierAccess&	valueChangedNotifier() override
-				{ return valueChanged; }
-
-    Notifier<uiChartsPolarDiagram> valueChanged;
 
 protected:
+
+    void			showValues() override	{ updatePointer(); }
 
     uiValueAxis*		xaxis_ = nullptr;
     uiValueAxis*		yaxis_ = nullptr;
@@ -50,8 +46,6 @@ protected:
 				//<! Dome lit from the current direction
     uiLineSeries*		ray_ = nullptr;
     uiScatterSeries*		pointer_ = nullptr;
-    float			azimuth_ = 0.f;
-    float			dip_ = 90.f;
     bool			mousedown_ = false;
 
     void			makeAxes();
