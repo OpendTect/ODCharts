@@ -38,8 +38,9 @@ static const float sColTabAxisMax = 1.75f;
 
 static Geom::PointF getUsrPos( float azimuth, float radius )
 {
-    const float rad = Angle::convert( Angle::UsrDeg, azimuth, Angle::Rad );
-    return Geom::PointF( radius*cos(rad), radius*sin(rad) );
+    const float azimuthrad = Angle::convert( Angle::UsrDeg, azimuth,
+					     Angle::Rad );
+    return Geom::PointF( radius*cos(azimuthrad), radius*sin(azimuthrad) );
 }
 
 
@@ -177,14 +178,14 @@ void uiChartsDirectionalPlot::makeGrid()
 
 void uiChartsDirectionalPlot::makeLabels()
 {
-    const uiString txts[] = { uiStrings::sNorth(true), uiStrings::sEast(true),
-			      uiStrings::sSouth(true), uiStrings::sWest(true) };
-    const Alignment als[] = { mAlignment(HCenter,Bottom),
-			      mAlignment(Left,VCenter),
-			      mAlignment(HCenter,Top),
-			      mAlignment(Right,VCenter) };
-    for ( int idx=0; idx<4; idx++ )
-	labels_ += addLabel( txts[idx], getUsrPos(idx*90.f,1.04f), als[idx] );
+    const std::vector<std::pair<uiString,Alignment>> lblpairs =
+	{ { uiStrings::sNorth(true), mAlignment(HCenter,Bottom) },
+	  { uiStrings::sEast(true), mAlignment(Left,VCenter) },
+	  { uiStrings::sSouth(true), mAlignment(HCenter,Top) },
+	  { uiStrings::sWest(true), mAlignment(Right,VCenter) } };
+    for ( int idx=0; idx<lblpairs.size(); idx++ )
+	labels_ += addLabel( lblpairs[idx].first, getUsrPos(idx*90.f,1.04f),
+			     lblpairs[idx].second );
 }
 
 
@@ -224,9 +225,10 @@ void uiChartsDirectionalPlot::makeScale()
 
     const float arcradius = sScaleStop - sScaleStart;
     auto* arc = new uiLineSeries;
-    for ( float az=sScaleAzimuth-15.f; az<=sScaleAzimuth+15.f; az+=sArcStep )
+    for ( float azimuth=sScaleAzimuth-15.f; azimuth<=sScaleAzimuth+15.f;
+	  azimuth+=sArcStep )
     {
-	const Geom::PointF pos = getUsrPos( az, arcradius );
+	const Geom::PointF pos = getUsrPos( azimuth, arcradius );
 	arc->append( startpt.x_+pos.x_, startpt.y_+pos.y_ );
     }
 
@@ -284,10 +286,10 @@ void uiChartsDirectionalPlot::drawColTab()
     addSeries( coltabimg_ );
 
     TypeSet<Geom::PointF> pts;
-    pts += Geom::PointF( xrg.start_, yrg.start_ );
-    pts += Geom::PointF( xrg.stop_, yrg.start_ );
-    pts += Geom::PointF( xrg.stop_, yrg.stop_ );
-    pts += Geom::PointF( xrg.start_, yrg.stop_ );
+    pts.add( Geom::PointF(xrg.start_,yrg.start_) )
+       .add( Geom::PointF(xrg.stop_,yrg.start_) )
+       .add( Geom::PointF(xrg.stop_,yrg.stop_) )
+       .add( Geom::PointF(xrg.start_,yrg.stop_) );
     coltabframe_ = new uiPolygonSeries;
     coltabframe_->setPoints( pts );
     coltabframe_->setFillColor( OD::Color::NoColor() );
@@ -430,10 +432,8 @@ void uiChartsDirectionalPlot::drawSectorParts( bool isvals )
     for ( int isect=0; isect<data_.nrSectors(); isect++ )
     {
 	const Stats::SectorData& sd = *data_[isect];
-	if ( sd.isEmpty() )
-	    continue;
-
-	const bool reversepos = sd.first().pos_ > sd.last().pos_;
+	const bool reversepos = sd.size() > 1 &&
+				sd.first().pos_ > sd.last().pos_;
 	for ( int ipart=0; ipart<sd.size(); ipart++ )
 	{
 	    const Stats::SectorPartData& spd = sd[ipart];
@@ -533,18 +533,19 @@ void uiChartsDirectionalPlot::drawSelection()
 }
 
 
-bool uiChartsDirectionalPlot::getMousePolarPos( float& r, float& azimuth )
+bool uiChartsDirectionalPlot::getMousePolarPos( float& relradius,
+						float& azimuth )
 {
     if ( !hasmousepos_ || !outercircle_ )
 	return false;
 
     const Geom::PointF pos = chart()->mapToValue( mousepos_, outercircle_ );
-    r = Math::Sqrt( pos.x_*pos.x_ + pos.y_*pos.y_ );
-    if ( r <= 0.f )
+    relradius = Math::Sqrt( pos.x_*pos.x_ + pos.y_*pos.y_ );
+    if ( relradius <= 0.f )
 	return false;
 
-    const float rad = Math::Atan2( pos.y_, pos.x_ );
-    azimuth = Angle::convert( Angle::Rad, rad, Angle::UsrDeg );
+    const float azimuthrad = Math::Atan2( pos.y_, pos.x_ );
+    azimuth = Angle::convert( Angle::Rad, azimuthrad, Angle::UsrDeg );
     return true;
 }
 
@@ -565,8 +566,8 @@ void uiChartsDirectionalPlot::mouseReleaseCB( CallBacker* cb )
     mCBCapsuleUnpack(const Geom::PointF&,pixpos,cb);
     mousepos_ = pixpos;
     hasmousepos_ = true;
-    float r, azimuth;
-    if ( !getMousePolarPos(r,azimuth) )
+    float relradius, azimuth;
+    if ( !getMousePolarPos(relradius,azimuth) )
 	return;
 
     cursector_ = data_.sector( azimuth, Angle::UsrDeg );

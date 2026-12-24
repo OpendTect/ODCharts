@@ -43,7 +43,7 @@ protected:
     void			dataChanged() override;
     void			highlightChanged() override { drawData(); }
     void			nrEquicirclesChanged() override { makeGrid(); }
-    bool			getMousePolarPos(float& relr,
+    bool			getMousePolarPos(float& relradius,
 						 float& azimuth) override;
 
     ColTab::Sequence		colseq_;
