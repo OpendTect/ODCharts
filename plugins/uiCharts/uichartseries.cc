@@ -623,8 +623,23 @@ uiLineSeries::~uiLineSeries()
 JKQTPXYGraph* uiLineSeries::createGraph() const
 {
     auto* graph = new ODCalloutGraph<JKQTPXYLineGraph>( *this );
-    graph->setUseNonvisibleLineCompression( true );
+    graph->setUseNonvisibleLineCompression( compressed_ );
     return graph;
+}
+
+
+void uiLineSeries::setCompressed( bool yn )
+{
+    if ( compressed_ == yn )
+	return;
+
+    compressed_ = yn;
+    mDynamicCastGet(JKQTPXYLineGraph*,linegraph,graph_)
+    if ( !linegraph )
+	return;
+
+    linegraph->setUseNonvisibleLineCompression( compressed_ );
+    requestRedraw();
 }
 
 
