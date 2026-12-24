@@ -15,6 +15,8 @@ ________________________________________________________________________
 #include "uipolardiagram.h"
 
 class uiChartLabel;
+class uiImageSeries;
+class uiRGBArray;
 class uiLineSeries;
 class uiScatterSeries;
 class uiValueAxis;
@@ -39,6 +41,8 @@ protected:
     uiValueAxis*		yaxis_ = nullptr;
     ObjectSet<uiLineSeries>	gridseries_;
     ObjectSet<uiChartLabel>	labels_;
+    uiImageSeries*		shading_ = nullptr;
+    uiRGBArray&			shadingimg_;
     uiLineSeries*		ray_ = nullptr;
     uiScatterSeries*		pointer_ = nullptr;
     bool			mousedown_ = false;
@@ -49,6 +53,7 @@ protected:
     void			addLabel(const uiString&,const Geom::PointF&,
 					 const Alignment&,const OD::Color&);
     void			updatePointer();
+    void			updateShading();
     void			setFromPosition(const Geom::PointF&);
 
     void			mousePressCB(CallBacker*);

@@ -12,12 +12,18 @@ ________________________________________________________________________
 #include "angles.h"
 #include "uichart.h"
 #include "uichartaxes.h"
+#include "uichartimage.h"
 #include "uichartlabel.h"
 #include "uichartseries.h"
+#include "uirgbarray.h"
 
 static const float sAxisMax = 1.45f;
 static const int sNrCirclePts = 361;
-static const OD::Color sNorthColor( 30, 80, 180 );
+static const OD::Color sCompassColor( 30, 80, 180 );
+static const int sShadingSize = 160;
+static const float sShadeDark = 150.f;
+static const float sShadeBright = 245.f;
+
 
 static Geom::PointF getPolarPos( float azimuth, float radius )
 {
@@ -29,7 +35,9 @@ static Geom::PointF getPolarPos( float azimuth, float radius )
 uiChartsPolarDiagram::uiChartsPolarDiagram( uiParent* p )
     : uiChartView(p,"Polar diagram")
     , uiPolarDiagramBase(this)
+    , shadingimg_(*new uiRGBArray(true))
 {
+    shadingimg_.setSize( sShadingSize, sShadingSize );
     setPrefWidth( 250 );
     setPrefHeight( 250 );
 
@@ -40,6 +48,13 @@ uiChartsPolarDiagram::uiChartsPolarDiagram( uiParent* p )
     setChart( chart );
 
     makeAxes();
+
+    shading_ = new uiImageSeries;
+    shading_->setRange( Interval<float>(-1.f,1.f), Interval<float>(-1.f,1.f) );
+    chart->addSeries( shading_ );
+    shading_->attachAxis( xaxis_ );
+    shading_->attachAxis( yaxis_ );
+
     makeGrid();
 
     const OD::Color pointercol( 220, 40, 40 );
@@ -75,6 +90,8 @@ uiChartsPolarDiagram::~uiChartsPolarDiagram()
     deepErase( gridseries_ );
     deleteAndNullPtr( pointer_ );
     deleteAndNullPtr( ray_ );
+    deleteAndNullPtr( shading_ );
+    delete &shadingimg_;
 
     uiChart* polarchart = chart();
     setChart( nullptr );
@@ -168,7 +185,13 @@ void uiChartsPolarDiagram::makeLabels()
 
 	const Alignment al( hpos, vpos );
 	if ( azimuth == 0 )
-	    addLabel( tr("N"), pos, al, sNorthColor );
+	    addLabel( tr("N"), pos, al, sCompassColor );
+	else if ( azimuth == 90 )
+	    addLabel( tr("E"), pos, al, sCompassColor );
+	else if ( azimuth == 180 )
+	    addLabel( tr("S"), pos, al, sCompassColor );
+	else if ( azimuth == 270 )
+	    addLabel( tr("W"), pos, al, sCompassColor );
 	else
 	    addLabel( toUiString("%1°").arg(azimuth), pos, al, azimuthcol );
     }
@@ -202,6 +225,41 @@ void uiChartsPolarDiagram::updatePointer()
     const float rayx[] = { 0.f, pos.x_ };
     const float rayy[] = { 0.f, pos.y_ };
     ray_->replace( 2, rayx, rayy );
+    updateShading();
+}
+
+
+void uiChartsPolarDiagram::updateShading()
+{
+    const Geom::PointF azdir = getPolarPos( azimuth_, 1.f );
+    const float diprad = Angle::convert( Angle::Deg, dip_, Angle::Rad );
+    const float lx = cos(diprad) * azdir.x_;
+    const float ly = cos(diprad) * azdir.y_;
+    const float lz = sin(diprad);
+    const float step = 2.f / sShadingSize;
+    for ( int iy=0; iy<sShadingSize; iy++ )
+    {
+	const float y = 1.f - (iy+0.5f)*step;
+	for ( int ix=0; ix<sShadingSize; ix++ )
+	{
+	    const float x = -1.f + (ix+0.5f)*step;
+	    const float radius = Math::Sqrt( x*x + y*y );
+	    if ( radius > 1.f )
+	    {
+		shadingimg_.set( ix, iy, OD::Color::NoColor() );
+		continue;
+	    }
+
+	    const float elev = (1.f-radius) * M_PI_2f;
+	    const float hor = radius > 0.f ? cos(elev) / radius : 0.f;
+	    const float lit = mMAX( hor*(x*lx+y*ly) + sin(elev)*lz, 0.f );
+	    const float shade = sShadeDark + lit*(sShadeBright-sShadeDark);
+	    const int gray = mNINT32( shade );
+	    shadingimg_.set( ix, iy, OD::Color(gray,gray,gray) );
+	}
+    }
+
+    shading_->setImage( shadingimg_ );
 }
 
 
