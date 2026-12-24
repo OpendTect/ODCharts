@@ -25,43 +25,28 @@ class uiValueAxis;
 /*!\brief JKQtPlotter version of the directional plot: rose diagrams, scatter
   and value plots around a compass */
 
-mExpClass(uiChartTools) uiChartsDirectionalPlot : public uiDirectionalPlotBase
-						, public uiChartView
+mExpClass(uiChartTools) uiChartsDirectionalPlot : public uiChartView
+						, public uiDirectionalPlotBase
 { mODTextTranslationClass(uiChartsDirectionalPlot)
 public:
 				uiChartsDirectionalPlot(uiParent*,const Setup&);
 				~uiChartsDirectionalPlot();
 
     uiObject*			uiobj() override	{ return this; }
-    void			setData(const Stats::DirectionalData&) override;
-    Setup&			setup() override	{ return setup_; }
-    const Stats::DirectionalData& data() const override	{ return data_; }
-    void			setNrEquicircles(int) override;
     void			showColTabItem(bool) override;
     void			showScaleItem(bool) override;
-    void			setHighlighted(const TypeSet<int>&) override;
-    int				curSector() const override
-				{ return cursector_; }
-    void			getMousePosInfo(int& count,float& angle,
-						float& pos) override;
-    const NotifierAccess&	sectorPickedNotifier() override
-				{ return sectorPicked; }
     const NotifierAccess&	mouseMovedNotifier() override
 				{ return mouseMove; }
 
-    Notifier<uiChartsDirectionalPlot> sectorPicked;
-
 protected:
 
-    Setup			setup_;
-    Stats::DirectionalData	data_;
-    TypeSet<int>		highlightidxs_;
+    void			dataChanged() override;
+    void			highlightChanged() override { drawData(); }
+    void			nrEquicirclesChanged() override { makeGrid(); }
+    bool			getMousePolarPos(float& relr,
+						 float& azimuth) override;
+
     ColTab::Sequence		colseq_;
-    int				maxcount_ = 0;
-    Interval<float>		valrg_;
-    int				nrequicircles_ = 3;
-    int				cursector_ = -1;
-    int				selsector_ = -1;
     Geom::PointF		mousepos_;
     bool			hasmousepos_ = false;
 
@@ -92,7 +77,6 @@ protected:
     void			updateAxisRange();
     uiChartLabel*		addLabel(const uiString&,const Geom::PointF&,
 					 const Alignment&);
-    void			gatherInfo();
     void			drawData();
     void			drawSectorParts(bool isvals);
     void			drawScatter();
@@ -100,8 +84,6 @@ protected:
     void			setWedge(uiPolygonSeries&,int isect,
 					 const Interval<float>& rrg) const;
     void			addSeries(uiChartSeries*);
-    bool			getPolarPos(const Geom::PointF& pixpos,
-					    float& r,float& azimuth);
 
     void			mouseMoveCB(CallBacker*);
     void			mouseReleaseCB(CallBacker*);

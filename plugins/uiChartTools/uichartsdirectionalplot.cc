@@ -10,7 +10,6 @@ ________________________________________________________________________
 #include "uichartsdirectionalplot.h"
 
 #include "angles.h"
-#include "dataclipper.h"
 #include "uichart.h"
 #include "uichartaxes.h"
 #include "uichartimage.h"
@@ -47,8 +46,7 @@ static Geom::PointF getUsrPos( float azimuth, float radius )
 uiChartsDirectionalPlot::uiChartsDirectionalPlot( uiParent* p,
 						  const Setup& su )
     : uiChartView(p,"Directional plot")
-    , sectorPicked(this)
-    , setup_(su)
+    , uiDirectionalPlotBase(this,su)
 {
     setPrefWidth( setup_.prefsize_.width() );
     setPrefHeight( setup_.prefsize_.height() );
@@ -361,19 +359,8 @@ void uiChartsDirectionalPlot::showColTabItem( bool yn )
 }
 
 
-void uiChartsDirectionalPlot::setNrEquicircles( int nrcircles )
+void uiChartsDirectionalPlot::dataChanged()
 {
-    nrequicircles_ = nrcircles;
-    makeGrid();
-}
-
-
-void uiChartsDirectionalPlot::setData( const Stats::DirectionalData& dird )
-{
-    data_ = dird;
-    highlightidxs_.erase();
-    cursector_ = selsector_ = -1;
-    gatherInfo();
     makeGrid();
     drawData();
     drawSelection();
@@ -385,34 +372,6 @@ void uiChartsDirectionalPlot::setData( const Stats::DirectionalData& dird )
 	scalelabels_[1]->setText(
 			toUiString(data_.setup_.usrposrg_.stop_) );
     }
-}
-
-
-void uiChartsDirectionalPlot::gatherInfo()
-{
-    maxcount_ = 0;
-    TypeSet<float> vals;
-    for ( int isect=0; isect<data_.nrSectors(); isect++ )
-    {
-	const Stats::SectorData& sd = *data_[isect];
-	int curcount = 0;
-	for ( int ipart=0; ipart<sd.size(); ipart++ )
-	{
-	    const Stats::SectorPartData& spd = sd[ipart];
-	    if ( spd.count_ )
-	    {
-		vals += spd.val_;
-		curcount += spd.count_;
-	    }
-	}
-
-	if ( curcount > maxcount_ )
-	    maxcount_ = curcount;
-    }
-
-    DataClipSampler dcs( vals.size() );
-    dcs.add( vals.arr(), vals.size() );
-    valrg_ = dcs.getRange( setup_.clipratio_ );
 }
 
 
@@ -561,13 +520,6 @@ void uiChartsDirectionalPlot::drawScatter()
 }
 
 
-void uiChartsDirectionalPlot::setHighlighted( const TypeSet<int>& dataidxs )
-{
-    highlightidxs_ = dataidxs;
-    drawData();
-}
-
-
 void uiChartsDirectionalPlot::drawSelection()
 {
     deleteAndNullPtr( selwedge_ );
@@ -581,13 +533,12 @@ void uiChartsDirectionalPlot::drawSelection()
 }
 
 
-bool uiChartsDirectionalPlot::getPolarPos( const Geom::PointF& pixpos,
-					   float& r, float& azimuth )
+bool uiChartsDirectionalPlot::getMousePolarPos( float& r, float& azimuth )
 {
-    if ( !outercircle_ )
+    if ( !hasmousepos_ || !outercircle_ )
 	return false;
 
-    const Geom::PointF pos = chart()->mapToValue( pixpos, outercircle_ );
+    const Geom::PointF pos = chart()->mapToValue( mousepos_, outercircle_ );
     r = Math::Sqrt( pos.x_*pos.x_ + pos.y_*pos.y_ );
     if ( r <= 0.f )
 	return false;
@@ -595,32 +546,6 @@ bool uiChartsDirectionalPlot::getPolarPos( const Geom::PointF& pixpos,
     const float rad = Math::Atan2( pos.y_, pos.x_ );
     azimuth = Angle::convert( Angle::Rad, rad, Angle::UsrDeg );
     return true;
-}
-
-
-void uiChartsDirectionalPlot::getMousePosInfo( int& count, float& ang,
-					       float& pos )
-{
-    count = 0;
-    ang = pos = mUdf(float);
-    float r, azimuth;
-    if ( !hasmousepos_ || !getPolarPos(mousepos_,r,azimuth) || r > 1.f )
-	return;
-
-    const int sector = data_.sector( azimuth, Angle::UsrDeg );
-    if ( !data_.validIdx(sector) )
-	return;
-
-    const int nrparts = data_.nrParts( sector );
-    if ( nrparts < 1 )
-	return;
-
-    const int part = mMIN( mMAX(sCast(int,nrparts*r),0), nrparts-1 );
-    count = data_.getPartData( sector, part ).count_;
-    ang = azimuth;
-    if ( nrparts > 1 )
-	pos = data_.setup_.usrposrg_.start_ +
-	      data_.setup_.usrposrg_.width() * r;
 }
 
 
@@ -638,8 +563,10 @@ void uiChartsDirectionalPlot::mouseReleaseCB( CallBacker* cb )
 	return;
 
     mCBCapsuleUnpack(const Geom::PointF&,pixpos,cb);
+    mousepos_ = pixpos;
+    hasmousepos_ = true;
     float r, azimuth;
-    if ( !getPolarPos(pixpos,r,azimuth) )
+    if ( !getMousePolarPos(r,azimuth) )
 	return;
 
     cursector_ = data_.sector( azimuth, Angle::UsrDeg );
