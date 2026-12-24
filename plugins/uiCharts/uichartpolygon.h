@@ -27,7 +27,6 @@ public:
     void			setFillColor(const OD::Color&);
     void			setBorderStyle(const OD::LineStyle&);
     void			setBorderWidth(float);
-				//<! In points, also below 1
 
     void			initCallBacks() override	{}
 

@@ -58,7 +58,6 @@ public:
     void			setEqualAspect(bool yn);
 				//<! Same scale on X and Y
     void			setAspectRatio(double);
-				//<! Plot width/height with equal aspect, def 1
     void			setMargins(int l,int t,int r,int b);
     void			setPlotArea(const Geom::RectF&);
     void			setTitle(const char*);
