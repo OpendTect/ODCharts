@@ -43,7 +43,6 @@ protected:
     ObjectSet<uiChartLabel>	labels_;
     uiImageSeries*		shading_ = nullptr;
     uiRGBArray&			shadingimg_;
-				//<! Dome lit from the current direction
     uiLineSeries*		ray_ = nullptr;
     uiScatterSeries*		pointer_ = nullptr;
     bool			mousedown_ = false;
