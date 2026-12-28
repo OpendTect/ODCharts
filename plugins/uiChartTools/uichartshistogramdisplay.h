@@ -36,50 +36,38 @@ public:
     Geom::PointF		mapToValue(const Geom::PointF&,
 					   bool y2=false) override;
 
-    int				addVerticalLine(const OD::LineStyle&,
-						bool draggable=false) override;
-    void			setVerticalLine(int lineidx,
-						float value) override;
-    void			setVerticalLineText(int lineidx,
-						    const uiString& text,
-						    Alignment::HPos) override;
-    void			setShadedRanges(
-				    const TypeSet<Interval<float>>&) override;
-    void			setColorBar(const ColTab::Sequence&,
-				    const Interval<float>& colorrg) override;
-    void			addButton(uiToolButton*) override;
+    void			addButton(uiToolButton* button) override;
 
     void			draw() override;
 
 protected:
 
-    struct VerticalLine
+    struct VerticalLineSeries
     {
-	uiMarkerLineSeries*	series_ = nullptr;
+	uiMarkerLineSeries*	line_ = nullptr;
 	uiChartLabel*		label_ = nullptr;
-	Alignment::HPos		textside_ = Alignment::Left;
-	bool			hastext_ = false;
-	bool			draggable_ = false;
-	float			value_ = mUdf(float);
     };
 
     uiBarSeries&		bars_;
-    ObjectSet<VerticalLine>	verticallines_;
+    ObjectSet<VerticalLineSeries> verticallineseries_;
     ObjectSet<uiPolygonSeries>	shades_;
-    TypeSet<Interval<float>>	shadedrgs_;
     uiMarkerLineSeries*		xmarkline_ = nullptr;
     uiMarkerLineSeries*		ymarkline_ = nullptr;
     uiChartLabel*		cornerlabel_ = nullptr;
     uiColorBarSeries*		colorbar_ = nullptr;
     bool			onlinecursor_ = false;
 
-    void			setCornerText(const uiString&) override;
+    void			verticalLineAdded(
+					const OD::LineStyle& linestyle)
+				    override;
+    void			drawVerticalLine(int lineidx) override;
+    void			drawShadedRanges() override;
+    void			drawColorBar() override;
+    void			setCornerText(const uiString& text) override;
     void			drawMarkLines() override;
-    void			drawMarkLine(uiMarkerLineSeries*&,float value,
-					     OD::Orientation);
-    void			drawVerticalLine(VerticalLine&);
-    void			drawShadedRanges();
-    uiMarkerLineSeries*		addLineSeries(const OD::LineStyle&,
+    void			drawMarkLine(uiMarkerLineSeries*& series,
+					     float value,OD::Orientation);
+    uiMarkerLineSeries*		addLineSeries(const OD::LineStyle& linestyle,
 					      OD::Orientation);
 
     void			leftPressedCB(CallBacker*);

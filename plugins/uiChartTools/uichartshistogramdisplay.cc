@@ -50,13 +50,13 @@ uiChartsHistogramDisplay::uiChartsHistogramDisplay( uiParent* p,
 uiChartsHistogramDisplay::~uiChartsHistogramDisplay()
 {
     detachAllNotifiers();
-    for ( auto* line : verticallines_ )
+    for ( auto* series : verticallineseries_ )
     {
-	delete line->label_;
-	delete line->series_;
+	delete series->label_;
+	delete series->line_;
     }
 
-    deepErase( verticallines_ );
+    deepErase( verticallineseries_ );
     deepErase( shades_ );
     delete cornerlabel_;
     delete colorbar_;
@@ -84,9 +84,7 @@ void uiChartsHistogramDisplay::draw()
 {
     bars_.replace( size(), xVals().arr(), yVals().arr() );
     drawMarkLines();
-    drawShadedRanges();
-    for ( auto* line : verticallines_ )
-	drawVerticalLine( *line );
+    drawOverlays();
 }
 
 
@@ -121,9 +119,9 @@ void uiChartsHistogramDisplay::drawMarkLine( uiMarkerLineSeries*& series,
     const bool isvisible = !mIsUdf(value);
     if ( !series && isvisible )
     {
-	const OD::LineStyle ls( OD::LineStyle::Solid, 1,
-				OD::Color::stdDrawColor(0) );
-	series = addLineSeries( ls, orient );
+	const OD::LineStyle linestyle( OD::LineStyle::Solid, 1,
+				       OD::Color::stdDrawColor(0) );
+	series = addLineSeries( linestyle, orient );
     }
 
     if ( !series )
@@ -134,69 +132,36 @@ void uiChartsHistogramDisplay::drawMarkLine( uiMarkerLineSeries*& series,
 }
 
 
-int uiChartsHistogramDisplay::addVerticalLine( const OD::LineStyle& linestyle,
-					       bool draggable )
+void uiChartsHistogramDisplay::verticalLineAdded(
+					const OD::LineStyle& linestyle )
 {
-    auto* line = new VerticalLine;
-    line->series_ = addLineSeries( linestyle, OD::Vertical );
-    line->label_ = new uiChartLabel( chart(), uiString::empty(),
-				     line->series_ );
-    line->label_->setClipped( false );
-    line->label_->show( false );
-    line->draggable_ = draggable;
-    verticallines_.add( line );
-    return verticallines_.size()-1;
+    auto* series = new VerticalLineSeries;
+    series->line_ = addLineSeries( linestyle, OD::Vertical );
+    series->label_ = new uiChartLabel( chart(), uiString::empty(),
+				       series->line_ );
+    series->label_->setClipped( false );
+    series->label_->show( false );
+    verticallineseries_.add( series );
 }
 
 
-void uiChartsHistogramDisplay::setVerticalLine( int lineidx, float value )
+void uiChartsHistogramDisplay::drawVerticalLine( int lineidx )
 {
-    if ( !verticallines_.validIdx(lineidx) )
-	return;
-
-    verticallines_[lineidx]->value_ = value;
-    drawVerticalLine( *verticallines_[lineidx] );
-}
-
-
-void uiChartsHistogramDisplay::setVerticalLineText( int lineidx,
-						    const uiString& text,
-						    Alignment::HPos side )
-{
-    if ( !verticallines_.validIdx(lineidx) )
-	return;
-
-    VerticalLine& line = *verticallines_[lineidx];
-    line.textside_ = side;
-    line.hastext_ = !text.isEmpty();
-    line.label_->setText( text );
-    drawVerticalLine( line );
-}
-
-
-void uiChartsHistogramDisplay::drawVerticalLine( VerticalLine& line )
-{
-    const bool isvisible = !mIsUdf(line.value_) &&
-			   xAxis()->range().includes( line.value_, true );
-    line.series_->setVisible( isvisible );
-    line.label_->show( isvisible && line.hastext_ );
+    const VerticalLine& line = *verticallines_[lineidx];
+    VerticalLineSeries& series = *verticallineseries_[lineidx];
+    const bool isvisible = isLineVisible( line );
+    series.line_->setVisible( isvisible );
+    series.label_->show( isvisible && !line.text_.isEmpty() );
     if ( !isvisible )
 	return;
 
-    line.series_->setValue( line.value_ );
+    series.line_->setValue( line.value_ );
+    series.label_->setText( line.text_ );
     const Alignment::HPos textalign =
 		line.textside_==Alignment::Left ? Alignment::Right
 						: Alignment::Left;
-    line.label_->setAnchor( Geom::PointF(line.value_,sLineTextHeight),
-			    Alignment(textalign,Alignment::VCenter) );
-}
-
-
-void uiChartsHistogramDisplay::setShadedRanges(
-				const TypeSet<Interval<float>>& rgs )
-{
-    shadedrgs_ = rgs;
-    drawShadedRanges();
+    series.label_->setAnchor( Geom::PointF(line.value_,sLineTextHeight),
+			      Alignment(textalign,Alignment::VCenter) );
 }
 
 
@@ -230,23 +195,25 @@ void uiChartsHistogramDisplay::drawShadedRanges()
 }
 
 
-void uiChartsHistogramDisplay::setColorBar( const ColTab::Sequence& seq,
-					    const Interval<float>& colorrg )
+void uiChartsHistogramDisplay::drawColorBar()
 {
-    if ( !colorbar_ )
+    const bool isvisible = !colorbarrg_.isUdf();
+    if ( !colorbar_ && isvisible )
     {
 	colorbar_ = new uiColorBarSeries;
 	chart()->addSeries( colorbar_ );
 	colorbar_->attachAxis( xAxis()->axis() );
     }
 
-    const bool isvisible = !colorrg.isUdf();
+    if ( !colorbar_ )
+	return;
+
     colorbar_->setVisible( isvisible );
     if ( !isvisible )
 	return;
 
-    colorbar_->setSequence( seq );
-    colorbar_->setColorRange( colorrg );
+    colorbar_->setSequence( colorbarseq_ );
+    colorbar_->setColorRange( colorbarrg_ );
 }
 
 
@@ -307,9 +274,12 @@ void uiChartsHistogramDisplay::cursorCB( CallBacker* cb )
     bool isonline = false;
     for ( const auto* line : verticallines_ )
     {
-	if ( line->draggable_ && line->series_->isVisible() &&
-	     isNearLine(pos,line->value_) )
-	    isonline = true;
+	if ( !line->draggable_ || !isLineVisible(*line) ||
+	     !isNearLine(pos,line->value_) )
+	    continue;
+
+	isonline = true;
+	break;
     }
 
     if ( isonline == onlinecursor_ )
