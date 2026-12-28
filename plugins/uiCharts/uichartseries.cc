@@ -864,11 +864,7 @@ double hitTest( const QPointF&, QPointF*, QString*,
 void draw( JKQTPEnhancedPainter& painter ) override
 {
     const Interval<double> yrg( getYAxis()->getMin(), getYAxis()->getMax() );
-    if ( mIsUdf(fixedbase_) )
-	setBaseline( yrg.start_ );
-    else
-	setBaseline( yrg.limitValue(fixedbase_) );
-
+    setBaseline( mIsUdf(fixedbase_) ? yrg.start_ : yrg.limitValue(fixedbase_) );
     JKQTPFilledCurveXGraph::draw( painter );
 }
 
