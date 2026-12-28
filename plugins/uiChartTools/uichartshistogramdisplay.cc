@@ -147,21 +147,24 @@ void uiChartsHistogramDisplay::verticalLineAdded(
 
 void uiChartsHistogramDisplay::drawVerticalLine( int lineidx )
 {
-    const VerticalLine& line = *verticallines_[lineidx];
-    VerticalLineSeries& series = *verticallineseries_[lineidx];
-    const bool isvisible = isLineVisible( line );
-    series.line_->setVisible( isvisible );
-    series.label_->show( isvisible && !line.text_.isEmpty() );
+    const VerticalLine* line = verticallines_.get( lineidx );
+    const VerticalLineSeries* series = verticallineseries_.get( lineidx );
+    if ( !line || !series )
+	return;
+
+    const bool isvisible = isLineVisible( *line );
+    series->line_->setVisible( isvisible );
+    series->label_->show( isvisible && !line->text_.isEmpty() );
     if ( !isvisible )
 	return;
 
-    series.line_->setValue( line.value_ );
-    series.label_->setText( line.text_ );
+    series->line_->setValue( line->value_ );
+    series->label_->setText( line->text_ );
     const Alignment::HPos textalign =
-		line.textside_==Alignment::Left ? Alignment::Right
-						: Alignment::Left;
-    series.label_->setAnchor( Geom::PointF(line.value_,sLineTextHeight),
-			      Alignment(textalign,Alignment::VCenter) );
+		line->textside_==Alignment::Left ? Alignment::Right
+						 : Alignment::Left;
+    series->label_->setAnchor( Geom::PointF(line->value_,sLineTextHeight),
+			       Alignment(textalign,Alignment::VCenter) );
 }
 
 
@@ -190,7 +193,7 @@ void uiChartsHistogramDisplay::drawShadedRanges()
 	       .add( Geom::PointF(xrg.stop_,yrg.start_) )
 	       .add( Geom::PointF(xrg.stop_,yrg.stop_) )
 	       .add( Geom::PointF(xrg.start_,yrg.stop_) );
-	shades_[idx]->setPoints( corners );
+	shades_.get( idx )->setPoints( corners );
     }
 }
 
