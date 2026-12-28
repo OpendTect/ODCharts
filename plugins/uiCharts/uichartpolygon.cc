@@ -19,8 +19,8 @@ ________________________________________________________________________
 #include <QPolygonF>
 
 
-uiPolygonSeries::uiPolygonSeries()
-    : uiChartSeries(false)
+uiPolygonSeries::uiPolygonSeries( bool atbottom )
+    : uiChartSeries(atbottom)
     , fillcolor_(OD::Color::Black())
 {
 }

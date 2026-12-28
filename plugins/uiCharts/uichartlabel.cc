@@ -42,6 +42,12 @@ void setAnchor( const QPointF& anchor, const Alignment& align )
 }
 
 
+void setClipped( bool yn )
+{
+    clipped_ = yn;
+}
+
+
 void draw( JKQTPEnhancedPainter& painter ) override
 {
     const int xref = series_ ? series_->axisRef( OD::Horizontal ) : -1;
@@ -77,7 +83,12 @@ void draw( JKQTPEnhancedPainter& painter ) override
 	ypx -= descent;
 
     setP( QPointF(xaxis->p2x(xpx),yaxis->p2x(ypx)) );
+    painter.save();
+    if ( !clipped_ )
+	painter.setClipping( false );
+
     JKQTPGeoText::draw( painter );
+    painter.restore();
 }
 
 protected:
@@ -85,6 +96,7 @@ protected:
     const uiChartSeries*	series_;
     QPointF			anchor_;
     Alignment			align_ = mAlignment(Left,Bottom);
+    bool			clipped_ = true;
 };
 
 
@@ -154,6 +166,18 @@ void setTextColor( const OD::Color& col )
 }
 
 
+void setClipped( bool yn )
+{
+    if ( clipped_ == yn )
+	return;
+
+    clipped_ = yn;
+    requestRedraw();
+    if ( graph_ )
+	graph_->setClipped( clipped_ );
+}
+
+
 void redraw()
 {
     requestRedraw();
@@ -185,6 +209,7 @@ void attachGraph() override
 	graph_ = new ODChartLabelGraph( plt, series_ );
 	graph_->setText( text_ );
 	graph_->setAnchor( anchor_, align_ );
+	graph_->setClipped( clipped_ );
 	applyStyle();
     }
 
@@ -198,6 +223,7 @@ void attachGraph() override
     QColor			color_ = Qt::black;
     QPointF			anchor_;
     Alignment			align_ = mAlignment(Left,Bottom);
+    bool			clipped_ = true;
 };
 
 
@@ -239,6 +265,12 @@ void uiChartLabel::setTextColor( const OD::Color& col )
 void uiChartLabel::setAnchor( Geom::PointF pos, Alignment all )
 {
     odlabel_->setAnchor( pos, all );
+}
+
+
+void uiChartLabel::setClipped( bool yn )
+{
+    odlabel_->setClipped( yn );
 }
 
 

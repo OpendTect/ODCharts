@@ -10,6 +10,7 @@ ________________________________________________________________________
 #include "uichartsfunctiondisplayserver.h"
 #include "uichartsdirectionalplot.h"
 #include "uichartsfunctiondisplay.h"
+#include "uichartshistogramdisplay.h"
 #include "uichartspolardiagram.h"
 
 uiChartsFunctionDisplayServer::uiChartsFunctionDisplayServer()
@@ -56,4 +57,11 @@ uiDirectionalPlotBase* uiChartsFunctionDisplayServer::createDirectionalPlot(
 		uiParent* p, const uiDirectionalPlotBase::Setup& su )
 {
     return new uiChartsDirectionalPlot( p, su );
+}
+
+
+uiHistogramDisplayBase* uiChartsFunctionDisplayServer::createHistogramDisplay(
+		uiParent* p, const uiFuncDispBase::Setup& su, bool withheader )
+{
+    return new uiChartsHistogramDisplay( p, su, withheader );
 }

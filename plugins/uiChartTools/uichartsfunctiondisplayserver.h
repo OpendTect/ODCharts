@@ -28,4 +28,7 @@ public:
     uiPolarDiagramBase*	createPolarDiagram(uiParent*) override;
     uiDirectionalPlotBase* createDirectionalPlot(
 		uiParent*,const uiDirectionalPlotBase::Setup&) override;
+    uiHistogramDisplayBase* createHistogramDisplay(uiParent*,
+				    const uiFuncDispBase::Setup&,
+				    bool withheader=false) override;
 };

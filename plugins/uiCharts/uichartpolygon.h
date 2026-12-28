@@ -20,7 +20,7 @@ class JKQTPGeoPolygon;
 mExpClass(uiCharts) uiPolygonSeries : public uiChartSeries
 {
 public:
-				uiPolygonSeries();
+				uiPolygonSeries(bool atbottom=false);
 				~uiPolygonSeries();
 
     void			setPoints(const TypeSet<Geom::PointF>&);

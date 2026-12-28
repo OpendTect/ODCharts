@@ -19,6 +19,7 @@ set( OD_MODULE_SOURCES
 	uicharttoolspi.cc
 	uichartsfunctiondisplay.cc
 	uichartsfunctiondisplayserver.cc
+	uichartshistogramdisplay.cc
 	uichartslogdisplaygrp.cc
 	uichartsdirectionalplot.cc
 	uichartspolardiagram.cc

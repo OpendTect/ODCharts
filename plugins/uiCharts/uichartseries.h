@@ -211,6 +211,26 @@ protected:
 };
 
 
+/*!\brief Vertical bars without space in between. The chart must be in a view
+  before the series is added, as JKQTPlotter needs its plotter for the bars */
+
+mExpClass(uiCharts) uiBarSeries : public uiXYChartSeries
+{
+public:
+			uiBarSeries();
+			~uiBarSeries();
+
+    void		setFillColor(OD::Color);
+
+protected:
+    JKQTPXYGraph*	createGraph() const override;
+    void		applyStyle() override;
+    void		applyFillColor();
+
+    OD::Color		fillcolor_ = OD::Color::Black();
+};
+
+
 mExpClass(uiCharts) uiAreaSeries : public uiChartSeries
 {
 public:
@@ -257,12 +277,13 @@ protected:
 };
 
 
-//! Horizontal line over the whole plot width at one value of its vertical axis
+//! Line over the whole plot width or height, at one value of the other axis
 
 mExpClass(uiCharts) uiMarkerLineSeries : public uiChartSeries
 {
 public:
-			uiMarkerLineSeries();
+			uiMarkerLineSeries(
+				OD::Orientation orient=OD::Horizontal);
 			~uiMarkerLineSeries();
 
     void		setValue(float);
@@ -281,6 +302,7 @@ protected:
     void		applyValue();
     void		applyLineStyle();
 
+    const OD::Orientation	orientation_;
     JKQTPGeoInfiniteLine*	graph_ = nullptr;
     float			value_ = 0.f;
     OD::LineStyle		linestyle_;

@@ -15,6 +15,7 @@ ________________________________________________________________________
 
 class ODChartView;
 class uiChart;
+class uiToolButton;
 
 mExpClass(uiCharts) uiChartView : public uiObject
 {
@@ -35,6 +36,8 @@ public:
     void			setZoomStyle(ZoomStyle);
     ZoomStyle			zoomStyle() const;
     void			setHoverToolTip(bool);
+    void			setCursor(const MouseCursor&) override;
+    void			addButton(uiToolButton*);
     OD::ButtonState		mouseButton() const;
     OD::ButtonState		keyModifier() const;
 
