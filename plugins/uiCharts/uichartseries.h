@@ -224,6 +224,7 @@ public:
 
     OD::Color		color() const;
     void		setColor(OD::Color);
+    void		setBaseline(float);
 
     uiLineSeries*	upperSeries() const;
     uiLineSeries*	lowerSeries() const;
@@ -252,6 +253,7 @@ protected:
     uiLineSeries*		lowerseries_;
     JKQTPXYGraph*		graph_ = nullptr;
     OD::Color			color_ = OD::Color::NoColor();
+    float			baseline_ = mUdf(float);
 };
 
 
