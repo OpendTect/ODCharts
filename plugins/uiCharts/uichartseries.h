@@ -222,7 +222,6 @@ public:
     OD::Color		color() const;
     void		setColor(OD::Color);
     void		setBaseline(float);
-			//<! Fill down to this value, udf: axis bottom
 
     uiLineSeries*	upperSeries() const;
     uiLineSeries*	lowerSeries() const;
