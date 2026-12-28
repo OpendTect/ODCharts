@@ -611,6 +611,7 @@ void uiXYChartSeries::setPointLabelsFormat( const char* fmt )
 
 // uiLineSeries
 uiLineSeries::uiLineSeries()
+    : pointstyle_(MarkerStyle2D::Circle,3)
 {
 }
 
@@ -675,9 +676,16 @@ void uiLineSeries::applyPointStyle()
 
     QColor qcol;
     toQColor( qcol, linestyle_.color_, true );
-    const JKQTPGraphSymbols symbol = pointsvisible_ ? JKQTPFilledCircle
-						    : JKQTPNoSymbol;
+    JKQTPGraphSymbols symbol = JKQTPNoSymbol;
+    if ( pointsvisible_ && pointstyle_.type_==MarkerStyle2D::Square )
+	symbol = pointsfilled_ ? JKQTPFilledRect : JKQTPRect;
+    else if ( pointsvisible_ )
+	symbol = pointsfilled_ ? JKQTPFilledCircle : JKQTPCircle;
+
     linegraph->setSymbolType( symbol );
+    linegraph->setSymbolSize(
+		uiMain::getNrPointsFromPixels(2*pointstyle_.size_) );
+    linegraph->setSymbolLineWidth( uiMain::getNrPointsFromPixels(1) );
     linegraph->setSymbolColor( qcol );
     linegraph->setSymbolFillColor( qcol );
 }
@@ -719,6 +727,18 @@ void uiLineSeries::setPointsVisible( bool yn )
 	return;
 
     pointsvisible_ = yn;
+    applyPointStyle();
+    styleChanged();
+}
+
+
+void uiLineSeries::setPointStyle( const MarkerStyle2D& style, bool filled )
+{
+    if ( pointstyle_==style && pointsfilled_==filled )
+	return;
+
+    pointstyle_ = style;
+    pointsfilled_ = filled;
     applyPointStyle();
     styleChanged();
 }

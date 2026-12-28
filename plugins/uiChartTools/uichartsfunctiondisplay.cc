@@ -270,6 +270,7 @@ void uiChartsFunctionDisplay::makeSeries()
     if ( !yseries_ && !filly )
     {
 	yseries_ = new uiLineSeries;
+	yseries_->setCompressed( false );
 	yseries_->setName( setup().yseriesname_ );
 	chart()->addSeries( yseries_ );
 	yseries_->attachAxis( xAxis()->axis() );
@@ -292,6 +293,7 @@ void uiChartsFunctionDisplay::makeSeries()
     if ( !y2series_ && !setup().fillbelowy2_ )
     {
 	y2series_ = new uiLineSeries;
+	y2series_->setCompressed( false );
 	y2series_->setName( setup().y2seriesname_ );
 	chart()->addSeries( y2series_ );
 	y2series_->attachAxis( xAxis()->axis() );
@@ -333,6 +335,8 @@ void uiChartsFunctionDisplay::setSeriesStyle()
 	yseries_->setLineStyle( setup().ylinestyle_ );
 	yseries_->setLineVisible( setup().drawliney_ );
 	yseries_->setPointsVisible( setup().drawscattery1_ );
+	yseries_->setPointStyle( setup().markerstyley1_,
+				 setup().markerfilly1_ );
     }
 
     if ( y2series_ )
@@ -341,6 +345,8 @@ void uiChartsFunctionDisplay::setSeriesStyle()
 	y2series_->setLineStyle( setup().y2linestyle_ );
 	y2series_->setVisible( setup().drawliney2_ );
 	y2series_->setPointsVisible( setup().drawscattery2_ );
+	y2series_->setPointStyle( setup().markerstyley2_,
+				  setup().markerfilly2_ );
     }
 
     if ( yarea_ )
