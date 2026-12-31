@@ -733,6 +733,8 @@ void uiChartsAxisHandler::setAxisStyle()
     axis_->setLabelsVisible( !setup().noaxisannot_ );
     axis_->setGridLineVisible( !setup().nogridline_ );
     axis_->setMinorGridLineVisible( false );
+    axis_->setZeroLineVisible( setup().side_==uiRect::Left &&
+			       !setup().nogridline_ );
     axis_->setTitleColor( nmcolor );
     axis_->setLineStyle( setup().style_ );
     axis_->setGridStyle( setup().gridlinestyle_ );

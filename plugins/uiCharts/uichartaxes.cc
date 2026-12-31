@@ -20,6 +20,8 @@ ________________________________________________________________________
 #include <QApplication>
 
 static const OD::Color cGridColor( 226, 226, 226 );
+static const OD::Color cZeroLineColor( 130, 130, 130 );
+static constexpr int cZeroLineWidth = 1;
 static constexpr double cRangePad = 1e-6;
 
 
@@ -223,6 +225,8 @@ uiChartAxis::~uiChartAxis()
     detachAllNotifiers();
     if ( chart_ )
 	chart_->removeAxis( this );
+
+    delete zeroline_;
 }
 
 
@@ -386,6 +390,18 @@ void uiChartAxis::setMinorGridLineVisible( bool yn )
 }
 
 
+void uiChartAxis::setZeroLineVisible( bool yn )
+{
+    if ( zerolinevisible_ == yn )
+	return;
+
+    zerolinevisible_ = yn;
+    requestRedraw();
+    applyZeroLine();
+    applyTicks();
+}
+
+
 OD::Orientation uiChartAxis::orientation() const
 {
     return orientation_;
@@ -427,6 +443,7 @@ void uiChartAxis::setRange( float min, float max )
     range_.set( min, max );
     requestRedraw();
     applyRange();
+    applyZeroLine();
     applyTicks();
     Interval<float> rg( range() );
     rg.sort();
@@ -548,6 +565,7 @@ void uiChartAxis::attachTo( uiChart& chart, JKQTPCoordinateAxis& jkaxis,
 void uiChartAxis::detach()
 {
     requestRedraw();
+    removeZeroLine();
     if ( jkaxis_ )
     {
 	jkaxis_->setDrawMode0( JKQTPCADMnone );
@@ -566,6 +584,7 @@ void uiChartAxis::applySettings()
 {
     applyScale();
     applyRange();
+    applyZeroLine();
     applyTicks();
     applyLabelFormat();
     applyTitle();
@@ -713,6 +732,37 @@ void uiChartAxis::applyGrid()
     jkaxis_->setMinorGridWidth(
 		uiMain::getNrPointsFromPixels(minorgridstyle_.width_) );
     jkaxis_->setMinorGridStyle( sCast(Qt::PenStyle,minorgridstyle_.type_) );
+}
+
+
+void uiChartAxis::applyZeroLine()
+{
+    removeZeroLine();
+    JKQTBasePlotter* plotter = jkaxis_ ? jkaxis_->getParent() : nullptr;
+    const bool crosseszero = range_.start_<0.f && range_.stop_>0.f;
+    if ( !plotter || !zerolinevisible_ || !crosseszero )
+	return;
+
+    if ( !zeroline_ )
+    {
+	const OD::LineStyle ls( OD::LineStyle::Solid, cZeroLineWidth,
+				cZeroLineColor );
+	zeroline_ = new ODChartAxisGrid;
+	zeroline_->majorpos_.append( 0. );
+	zeroline_->majorpen_ = ODChartAxisGrid::makePen( ls, true );
+    }
+
+    zeroline_->axis_ = jkaxis_;
+    zeroline_->ishor_ = orientation_ == OD::Horizontal;
+    plotter->addGraphAtBottom( zeroline_ );
+}
+
+
+void uiChartAxis::removeZeroLine()
+{
+    JKQTBasePlotter* plotter = jkaxis_ ? jkaxis_->getParent() : nullptr;
+    if ( plotter && zeroline_ )
+	plotter->deleteGraph( zeroline_, false );
 }
 
 
@@ -937,7 +987,7 @@ void uiValueAxis::applyTicks()
 	fixedgrid_ = new ODChartAxisGrid;
 
     JKQTBasePlotter* plotter = jkaxis_->getParent();
-    if ( plotter && !plotter->containsGraph(fixedgrid_) )
+    if ( plotter )
 	plotter->addGraphAtBottom( fixedgrid_ );
 
     fixedgrid_->axis_ = jkaxis_;
