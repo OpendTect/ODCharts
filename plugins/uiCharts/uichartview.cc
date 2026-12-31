@@ -9,14 +9,21 @@ ________________________________________________________________________
 
 #include "uichartview.h"
 #include "uichart.h"
+#include "uicursor.h"
 #include "uiobjbodyimpl.h"
+#include "uitoolbutton.h"
 #include "chartutils.h"
 
 #include "jkqtplotter/jkqtplotter.h"
 
+#include <QCursor>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+
+static const int sButtonSize = 25;
+static const int sButtonMargin = 2;
 
 
 class ODChartView : public uiObjBodyImpl<uiChartView,JKQTPlotter>
@@ -47,8 +54,14 @@ ODChartView( uiChartView& hndle, uiParent* p, const char* nm )
     Qt::KeyboardModifiers	lastkeymod_ = Qt::NoModifier;
     int				framewidth_ = 0;
     QColor			framecolor_;
+    Qt::CursorShape		cursorshape_ = Qt::ArrowCursor;
+    QWidget*			button_ = nullptr;
+
+    void		applyCursor(Qt::MouseButtons);
+    void		placeButton();
 
 protected:
+    void		resizeEvent(QResizeEvent*) override;
     void		paintEvent(QPaintEvent*) override;
     void		mouseMoveEvent(QMouseEvent*) override;
     void		mouseReleaseEvent(QMouseEvent*) override;
@@ -56,8 +69,21 @@ protected:
     void		mouseDoubleClickEvent(QMouseEvent*) override;
 
     QMouseEvent		getZoomEvent(const QMouseEvent&,bool atstart) const;
-    void		applyCursor(Qt::MouseButtons);
 };
+
+
+void ODChartView::placeButton()
+{
+    if ( button_ )
+	button_->move( sButtonMargin, height()-sButtonSize-sButtonMargin );
+}
+
+
+void ODChartView::resizeEvent( QResizeEvent* ev )
+{
+    JKQTPlotter::resizeEvent( ev );
+    placeButton();
+}
 
 
 void ODChartView::paintEvent( QPaintEvent* ev )
@@ -97,7 +123,7 @@ void ODChartView::paintEvent( QPaintEvent* ev )
 
 void ODChartView::applyCursor( Qt::MouseButtons buttons )
 {
-    Qt::CursorShape shape = Qt::ArrowCursor;
+    Qt::CursorShape shape = cursorshape_;
     if ( buttons.testFlag(Qt::MiddleButton) )
     {
 	const uiChartView::ZoomStyle style = handle_.zoomStyle();
@@ -265,6 +291,25 @@ void uiChartView::setHoverToolTip( bool yn )
 		Qt::NoModifier, jkqtpmmaToolTipForClosestDataPoint );
     else
 	odchartview_->deregisterMouseMoveAction( Qt::NoModifier );
+}
+
+
+void uiChartView::setCursor( const MouseCursor& cursor )
+{
+    QCursor qcursor;
+    uiCursorManager::fillQCursor( cursor, qcursor );
+    odchartview_->cursorshape_ = qcursor.shape();
+    odchartview_->applyCursor( QGuiApplication::mouseButtons() );
+}
+
+
+void uiChartView::addButton( uiToolButton* button )
+{
+    odchartview_->button_ = button->qwidget();
+    odchartview_->button_->setParent( odchartview_ );
+    odchartview_->button_->setFixedSize( sButtonSize, sButtonSize );
+    odchartview_->placeButton();
+    odchartview_->button_->show();
 }
 
 

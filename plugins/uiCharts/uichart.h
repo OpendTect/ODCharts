@@ -63,6 +63,7 @@ public:
     void			setTitle(const char*);
     void			setTitle(const uiString&);
     void			setTitleBold(bool);
+    void			setTitleFontSize(int nrpoints);
     BufferString		title() const;
 
     Notifier<uiChart>		plotAreaChanged;
@@ -116,6 +117,7 @@ private:
     bool			fixedver_ = false;
     BufferString		title_;
     bool			titlebold_ = false;
+    int				titlefontsize_ = mUdf(int);
     OD::Color			bgcolor_ = OD::Color::White();
     bool			legendvisible_ = true;
     bool			bottomline_ = false;

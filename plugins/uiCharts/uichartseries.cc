@@ -17,10 +17,13 @@ ________________________________________________________________________
 #include "jkqtcommon/jkqtpstringtools.h"
 #include "jkqtplotter/jkqtpbaseplotter.h"
 #include "jkqtplotter/jkqtpdatastorage.h"
+#include "jkqtplotter/graphs/jkqtpbarchart.h"
 #include "jkqtplotter/graphs/jkqtpfilledcurve.h"
 #include "jkqtplotter/graphs/jkqtpgeolines.h"
 #include "jkqtplotter/graphs/jkqtplines.h"
 #include "jkqtplotter/graphs/jkqtpscatter.h"
+
+static const float sBarBorderWidth = 0.4f;
 
 
 template <class T>
@@ -28,8 +31,10 @@ class ODCalloutGraph : public T
 {
 public:
 
-ODCalloutGraph( const uiXYChartSeries& series )
-    : series_(series)
+ODCalloutGraph( const uiXYChartSeries& series,
+		JKQTBasePlotter* plotter=nullptr )
+    : T(plotter)
+    , series_(series)
 {}
 
 
@@ -864,6 +869,58 @@ void uiScatterSeries::copyPoints( const uiScatterSeries& other )
 }
 
 
+// uiBarSeries
+uiBarSeries::uiBarSeries()
+{
+}
+
+
+uiBarSeries::~uiBarSeries()
+{
+}
+
+
+JKQTPXYGraph* uiBarSeries::createGraph() const
+{
+    auto* graph = new ODCalloutGraph<JKQTPBarVerticalGraph>( *this,
+							     plotter() );
+    graph->setWidth( 1. );
+    graph->setLineColor( Qt::black );
+    graph->setLineWidth( uiMain::getNrPointsFromPixels(sBarBorderWidth) );
+    return graph;
+}
+
+
+void uiBarSeries::applyStyle()
+{
+    uiXYChartSeries::applyStyle();
+    applyFillColor();
+}
+
+
+void uiBarSeries::applyFillColor()
+{
+    mDynamicCastGet(JKQTPBarVerticalGraph*,bargraph,graph_)
+    if ( !bargraph )
+	return;
+
+    QColor qfillcol;
+    toQColor( qfillcol, fillcolor_, true );
+    bargraph->setFillColor( qfillcol );
+}
+
+
+void uiBarSeries::setFillColor( OD::Color color )
+{
+    if ( fillcolor_ == color )
+	return;
+
+    fillcolor_ = color;
+    applyFillColor();
+    styleChanged();
+}
+
+
 // uiAreaSeries
 class ODAreaGraph : public JKQTPFilledCurveXGraph
 {
@@ -1121,7 +1178,8 @@ void uiAreaSeries::initCallBacks()
 
 
 // uiMarkerLineSeries
-uiMarkerLineSeries::uiMarkerLineSeries()
+uiMarkerLineSeries::uiMarkerLineSeries( OD::Orientation orient )
+    : orientation_(orient)
 {
 }
 
@@ -1142,7 +1200,11 @@ JKQTPPlotElement* uiMarkerLineSeries::graph()
 
 void uiMarkerLineSeries::makeGraph()
 {
-    graph_ = new JKQTPGeoInfiniteLine( plotter(), 0., value_, 1., 0. );
+    if ( orientation_ == OD::Horizontal )
+	graph_ = new JKQTPGeoInfiniteLine( plotter(), 0., value_, 1., 0. );
+    else
+	graph_ = new JKQTPGeoInfiniteLine( plotter(), value_, 0., 0., 1. );
+
     graph_->setTwoSided( true );
 }
 
@@ -1162,8 +1224,13 @@ void uiMarkerLineSeries::applyStyle()
 
 void uiMarkerLineSeries::applyValue()
 {
-    if ( graph_ )
+    if ( !graph_ )
+	return;
+
+    if ( orientation_ == OD::Horizontal )
 	graph_->setY( value_ );
+    else
+	graph_->setX( value_ );
 }
 
 

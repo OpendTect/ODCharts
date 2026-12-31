@@ -33,6 +33,7 @@ public:
     void		setTextColor(const OD::Color&);
     void		setAnchor(Geom::PointF,
 				  Alignment all=mAlignment(Left,Bottom));
+    void		setClipped(bool yn);
     void		updateCB(CallBacker*);
 
 protected:

@@ -274,6 +274,11 @@ void uiChart::applyTitle()
 	label.set( "\\textbf{" ).add( title_ ).add( "}" );
 
     plotter_->setPlotLabel( QString(label.buf()) );
+    if ( !mIsUdf(titlefontsize_) )
+    {
+	plotter_->setPlotLabelFontSize( titlefontsize_ );
+	plotter_->setPlotLabelOffset( titlefontsize_ );
+    }
 }
 
 
@@ -605,6 +610,16 @@ void uiChart::setTitleBold( bool yn )
 	return;
 
     titlebold_ = yn;
+    applyTitle();
+}
+
+
+void uiChart::setTitleFontSize( int nrpoints )
+{
+    if ( titlefontsize_ == nrpoints )
+	return;
+
+    titlefontsize_ = nrpoints;
     applyTitle();
 }
 
