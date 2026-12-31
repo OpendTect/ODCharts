@@ -285,10 +285,6 @@ void uiChartsHistogramDisplay::cursorCB( CallBacker* cb )
 	break;
     }
 
-    if ( isonline == onlinecursor_ )
-	return;
-
-    onlinecursor_ = isonline;
     setCursor( MouseCursor(isonline ? MouseCursor::SizeHor
 				    : MouseCursor::Arrow) );
 }

@@ -55,7 +55,6 @@ protected:
     uiMarkerLineSeries*		ymarkline_ = nullptr;
     uiChartLabel*		cornerlabel_ = nullptr;
     uiColorBarSeries*		colorbar_ = nullptr;
-    bool			onlinecursor_ = false;
 
     void			verticalLineAdded(
 					const OD::LineStyle& linestyle)

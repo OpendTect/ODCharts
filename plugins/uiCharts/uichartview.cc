@@ -17,6 +17,7 @@ ________________________________________________________________________
 #include "jkqtplotter/jkqtplotter.h"
 
 #include <QCursor>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -56,6 +57,7 @@ ODChartView( uiChartView& hndle, uiParent* p, const char* nm )
     Qt::CursorShape		cursorshape_ = Qt::ArrowCursor;
     QWidget*			button_ = nullptr;
 
+    void		applyCursor(Qt::MouseButtons);
     void		placeButton();
 
 protected:
@@ -67,7 +69,6 @@ protected:
     void		mouseDoubleClickEvent(QMouseEvent*) override;
 
     QMouseEvent		getZoomEvent(const QMouseEvent&,bool atstart) const;
-    void		applyCursor(Qt::MouseButtons);
 };
 
 
@@ -298,7 +299,7 @@ void uiChartView::setCursor( const MouseCursor& cursor )
     QCursor qcursor;
     uiCursorManager::fillQCursor( cursor, qcursor );
     odchartview_->cursorshape_ = qcursor.shape();
-    odchartview_->setCursor( qcursor );
+    odchartview_->applyCursor( QGuiApplication::mouseButtons() );
 }
 
 
