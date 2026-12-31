@@ -398,6 +398,7 @@ void uiChartAxis::setZeroLineVisible( bool yn )
     zerolinevisible_ = yn;
     requestRedraw();
     applyZeroLine();
+    applyTicks();
 }
 
 
@@ -442,8 +443,8 @@ void uiChartAxis::setRange( float min, float max )
     range_.set( min, max );
     requestRedraw();
     applyRange();
-    applyTicks();
     applyZeroLine();
+    applyTicks();
     Interval<float> rg( range() );
     rg.sort();
     rangeChanged.trigger( rg );
@@ -583,13 +584,13 @@ void uiChartAxis::applySettings()
 {
     applyScale();
     applyRange();
+    applyZeroLine();
     applyTicks();
     applyLabelFormat();
     applyTitle();
     applyDrawMode();
     applyLine();
     applyGrid();
-    applyZeroLine();
 }
 
 
@@ -986,7 +987,7 @@ void uiValueAxis::applyTicks()
 	fixedgrid_ = new ODChartAxisGrid;
 
     JKQTBasePlotter* plotter = jkaxis_->getParent();
-    if ( plotter && !plotter->containsGraph(fixedgrid_) )
+    if ( plotter )
 	plotter->addGraphAtBottom( fixedgrid_ );
 
     fixedgrid_->axis_ = jkaxis_;
