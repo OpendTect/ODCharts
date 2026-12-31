@@ -18,6 +18,8 @@ ________________________________________________________________________
 #include "uichartseries.h"
 #include "uigeom.h"
 
+static const OD::Color cDrawerGridColor( 226, 226, 226 );
+
 
 // uiChartsFunctionDisplay
 uiChartsFunctionDisplay::uiChartsFunctionDisplay( uiParent* p, const Setup& su )
@@ -756,6 +758,7 @@ uiChartsFunctionDrawer::uiChartsFunctionDrawer( uiParent* p, const Setup& su )
     uiChartsAxisHandler::Setup asu( uiRect::Bottom );
     asu.maxnrchars_ = 8;
     asu.border_ = uiBorder(20,20,20,20);
+    asu.gridlinestyle_.color_ = cDrawerGridColor;
 
     auto* xax = new uiChartsAxisHandler( this, asu );
     xax->setRange( su.xaxrg_ );
@@ -797,17 +800,14 @@ void uiChartsFunctionDrawer::draw( CallBacker* )
 	ls.width_ = setup().width_;
 	ls.color_ = func->color_;
 	auto* series = new uiLineSeries;
-// TODO: Does not compile
-	const bool hasfill = true; // hasFill(*func)
-	if ( hasfill )
+	if ( hasFill(*func) )
 	{
 	    auto* area = new uiAreaSeries( series );
 	    chart()->addSeries( area );
 	    area->attachAxis( xAxis()->axis() );
 	    area->attachAxis( yAxis()->axis() );
-// TODO: Does not compile
-//	    area->setColor( fillColor(*func) );
-//	    area->setBaseline( 0.f );
+	    area->setColor( fillColor(*func) );
+	    area->setBaseline( 0.f );
 	    area->setBorderStyle( ls );
 	}
 	else
