@@ -666,6 +666,8 @@ void uiChartsAxisHandler::setBounds( Interval<float> rg )
 	    else
 		steprg.set( mn, mx, step );
 	}
+	else if ( isHor() && !mIsZero(rg.width(),mDefEpsF) )
+	    steprg.setInterval( rg );
     }
 
     mDynamicCastGet(uiValueAxis*,valaxis,axis_)
