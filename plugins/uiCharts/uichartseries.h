@@ -157,6 +157,7 @@ public:
 
     bool		pointsVisible() const;
     void		setPointsVisible(bool);
+    void		setPointStyle(const MarkerStyle2D&,bool filled);
 
     bool		lineVisible() const;
     void		setLineVisible(bool);
@@ -173,6 +174,8 @@ protected:
 
     OD::LineStyle		linestyle_;
     bool			pointsvisible_ = false;
+    MarkerStyle2D		pointstyle_;
+    bool			pointsfilled_ = true;
     bool			compressed_ = true;
     OD::LineStyle::Type		savedlinetype_ = OD::LineStyle::Solid;
 };
