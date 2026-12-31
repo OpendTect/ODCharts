@@ -636,13 +636,7 @@ bool uiChart::isRangeFixed( OD::Orientation orient ) const
 void uiChart::zoomChangedInPlot()
 {
     for ( auto* axis : axes_ )
-    {
-	if ( !axis->jkaxis_ )
-	    continue;
-
-	const Interval<float> rg = axis->plotRange();
-	axis->setRange( rg.start_, rg.stop_ );
-    }
+	axis->setRange( axis->range(true) );
 }
 
 
