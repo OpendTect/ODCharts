@@ -20,6 +20,7 @@ ________________________________________________________________________
 #include <QApplication>
 
 static const OD::Color cGridColor( 226, 226, 226 );
+static constexpr double cRangePad = 1e-6;
 
 
 static void applyPrintfFormat( JKQTPCoordinateAxis& jkaxis, const char* fmt )
@@ -444,12 +445,21 @@ void uiChartAxis::setReverse( bool yn )
 }
 
 
-Interval<float> uiChartAxis::range() const
+Interval<float> uiChartAxis::range( bool fromplot ) const
 {
-    if ( reversed() )
-	return Interval<float>( range_.stop_, range_.start_ );
+    Interval<float> rg( range_ );
+    if ( fromplot && jkaxis_ )
+    {
+	const double min = jkaxis_->getMin();
+	const double max = jkaxis_->getMax();
+	const double pad = cRangePad * (max-min) / (1. + 2.*cRangePad);
+	rg.set( sCast(float,min+pad), sCast(float,max-pad) );
+    }
 
-    return range_;
+    if ( reversed() )
+	return Interval<float>( rg.stop_, rg.start_ );
+
+    return rg;
 }
 
 
@@ -581,8 +591,20 @@ void uiChartAxis::applyRange()
     rg.sort();
     jkaxis_->setRangeFixed( false );
     jkaxis_->setInverted( reversed_ );
-    jkaxis_->setRange( rg.start_, rg.stop_ );
+    setPaddedRange( rg, false );
     applyRangeFixed();
+}
+
+
+void uiChartAxis::setPaddedRange( const Interval<float>& rg, bool absolute )
+{
+    const double pad = cRangePad * rg.width();
+    const double start = rg.start_ - pad;
+    const double stop = rg.stop_ + pad;
+    if ( absolute )
+	jkaxis_->setAbsoluteRange( start, stop );
+    else
+	jkaxis_->setRange( start, stop );
 }
 
 
@@ -875,7 +897,7 @@ void uiValueAxis::applyRange()
     {
 	Interval<float> limits( axislimits_ );
 	limits.sort();
-	jkaxis_->setAbsoluteRange( limits.start_, limits.stop_ );
+	setPaddedRange( limits, true );
     }
 
     uiChartAxis::applyRange();

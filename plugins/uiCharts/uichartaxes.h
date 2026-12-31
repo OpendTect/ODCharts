@@ -57,7 +57,7 @@ public:
 
     void		setRange(const Interval<float>&);
     void		setRange(float min,float max);
-    Interval<float>	range() const;
+    Interval<float>	range(bool fromplot=false) const;
 
     void		setReverse(bool yn);
     bool		reversed() const;
@@ -85,6 +85,7 @@ protected:
     void		applySettings();
     virtual void	applyScale();
     virtual void	applyRange();
+    void		setPaddedRange(const Interval<float>& rg,bool absolute);
     void		applyRangeFixed();
     virtual void	applyTicks();
     virtual void	applyLabelFormat()		{}
