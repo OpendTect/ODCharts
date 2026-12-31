@@ -73,7 +73,7 @@ JKQTPPlotElement* uiPolygonSeries::graph()
 
 void uiPolygonSeries::makeGraph()
 {
-    graph_ = new JKQTPGeoPolygon( plotter() );
+    graph_ = new JKQTPGeoPolygon( sCast(JKQTBasePlotter*,nullptr) );
     applyPoints();
     applyStyle();
 }

@@ -10,7 +10,6 @@ ________________________________________________________________________
 
 #include "uicharttoolsmod.h"
 
-#include "coltabsequence.h"
 #include "uichartview.h"
 #include "uidirectionalplotbase.h"
 
@@ -46,7 +45,6 @@ protected:
     bool			getMousePolarPos(float& relradius,
 						 float& azimuth) override;
 
-    ColTab::Sequence		colseq_;
     Geom::PointF		mousepos_;
     bool			hasmousepos_ = false;
 
