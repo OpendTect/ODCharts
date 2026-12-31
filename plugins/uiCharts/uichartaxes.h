@@ -52,6 +52,7 @@ public:
     void		setGridLineVisible(bool);
     bool		minorGridVisible() const;
     void		setMinorGridLineVisible(bool);
+    void		setZeroLineVisible(bool);
 
     OD::Orientation	orientation() const;
 
@@ -93,6 +94,8 @@ protected:
     void		applyDrawMode();
     void		applyLine();
     virtual void	applyGrid();
+    void		applyZeroLine();
+    void		removeZeroLine();
     void		requestRedraw();
 
     AxisType		type_;
@@ -110,6 +113,8 @@ protected:
     bool		labelsvisible_ = true;
     bool		gridvisible_ = true;
     bool		minorgridvisible_ = true;
+    bool		zerolinevisible_ = false;
+    ODChartAxisGrid*	zeroline_ = nullptr;
     Interval<float>	range_;
     bool		reversed_ = false;
     int			tickcount_ = 5;
