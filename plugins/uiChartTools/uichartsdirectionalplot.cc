@@ -10,6 +10,7 @@ ________________________________________________________________________
 #include "uichartsdirectionalplot.h"
 
 #include "angles.h"
+#include "coltabsequence.h"
 #include "uichart.h"
 #include "uichartaxes.h"
 #include "uichartimage.h"
@@ -19,7 +20,11 @@ ________________________________________________________________________
 #include "uirgbarray.h"
 #include "uistrings.h"
 
-static const float sAxisMax = 1.15f;
+static const float sAxisMax = 1.2f;
+static const int sLabelStep = 30;
+static const float sLabelRadius = 1.06f;
+static const OD::Color sCompassColor( 30, 80, 180 );
+static const OD::Color sAzimuthColor( 100, 100, 100 );
 static const int sNrCirclePts = 361;
 static const float sArcStep = 2.f;
 static const float sWedgeBorderWidth = 0.5f;
@@ -53,9 +58,6 @@ uiChartsDirectionalPlot::uiChartsDirectionalPlot( uiParent* p,
     setPrefHeight( setup_.prefsize_.height() );
     setStretch( 2, 2 );
     setHoverToolTip( false );
-    const ColTab::Sequence* seq = ColTab::SM().getAny( "Directional Plot" );
-    if ( seq )
-	colseq_ = *seq;
 
     auto* chart = new uiChart;
     chart->displayLegend( false );
@@ -184,8 +186,27 @@ void uiChartsDirectionalPlot::makeLabels()
 	  { uiStrings::sSouth(true), mAlignment(HCenter,Top) },
 	  { uiStrings::sWest(true), mAlignment(Right,VCenter) } };
     for ( int idx=0; idx<lblpairs.size(); idx++ )
-	labels_ += addLabel( lblpairs[idx].first, getUsrPos(idx*90.f,1.04f),
-			     lblpairs[idx].second );
+    {
+	auto* label = addLabel( lblpairs[idx].first,
+				getUsrPos(idx*90.f,sLabelRadius),
+				lblpairs[idx].second );
+	label->setTextColor( sCompassColor );
+	labels_ += label;
+    }
+
+    for ( int azimuth=sLabelStep; azimuth<360; azimuth+=sLabelStep )
+    {
+	if ( azimuth%90 == 0 )
+	    continue;
+
+	const Alignment al(
+		azimuth<180 ? Alignment::Left : Alignment::Right,
+		azimuth<90 || azimuth>270 ? Alignment::Bottom : Alignment::Top);
+	auto* label = addLabel( toUiString("%1°").arg(azimuth),
+				getUsrPos(azimuth,sLabelRadius), al );
+	label->setTextColor( sAzimuthColor );
+	labels_ += label;
+    }
 }
 
 
@@ -312,7 +333,7 @@ void uiChartsDirectionalPlot::drawColTab()
 	coltabticks_ += tick;
 	addSeries( tick );
 
-	const float val = valrg_.start_ + relpos*valrg_.width();
+	const float val = valrg_.start_ + relpos*valrg_.width( false );
 	const Geom::PointF labelpos( xrg.stop_+2.f*sColTabTickLength, y );
 	auto* label = addLabel( toUiString(val,0,'g',4), labelpos,
 				mAlignment(Left,VCenter) );
@@ -456,11 +477,7 @@ void uiChartsDirectionalPlot::drawSectorParts( bool isvals )
 
 	    OD::Color col;
 	    if ( isvals )
-	    {
-		float relpos = (spd.val_-valrg_.start_) / valrg_.width();
-		relpos = mMAX( mMIN(relpos,1.f), 0.f );
-		col = colseq_.color( relpos );
-	    }
+		col = valColor( spd.val_ );
 	    else
 		col = OD::Color::stdDrawColor(
 					ipart%OD::Color::nrStdDrawColors() );
